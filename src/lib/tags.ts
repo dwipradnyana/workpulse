@@ -13,6 +13,18 @@ const TAG_STYLES: Record<string, string> = {
     "border-slate-500/30 bg-slate-500/15 text-slate-700 dark:text-slate-300",
 };
 
+export type TagTone = "success" | "danger" | "accent" | "neutral";
+
+const TAG_TONES: Record<string, TagTone> = {
+  "#win": "success",
+  "#blocker": "danger",
+  "#task": "accent",
+};
+
+export function getTagTone(tag: string): TagTone {
+  return TAG_TONES[tag.toLowerCase()] ?? "neutral";
+}
+
 export function getTagClass(tag: string): string {
   return (
     TAG_STYLES[tag.toLowerCase()] ??

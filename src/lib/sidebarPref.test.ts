@@ -1,0 +1,57 @@
+import { describe, expect, test } from "vitest";
+import {
+  isSidebarToggleShortcut,
+  readSidebarPref,
+  resolveSidebarCollapsed,
+  writeSidebarPref,
+} from "./sidebarPref";
+
+const throwing = {
+  getItem: () => {
+    throw new Error("denied");
+  },
+  setItem: () => {
+    throw new Error("denied");
+  },
+};
+const store = (value: string | null) => ({ getItem: () => value });
+
+describe("readSidebarPref", () => {
+  test("defaults to expanded without storage", () => expect(readSidebarPref(null)).toBe(false));
+  test("reads stored true", () => expect(readSidebarPref(store("true"))).toBe(true));
+  test("garbage value means expanded", () => expect(readSidebarPref(store("garbage"))).toBe(false));
+  test("throwing storage means expanded", () => expect(readSidebarPref(throwing)).toBe(false));
+});
+
+describe("writeSidebarPref", () => {
+  test("swallows storage errors", () => {
+    expect(() => writeSidebarPref(throwing, true)).not.toThrow();
+  });
+  test("writes 'true'/'false'", () => {
+    const saved: Record<string, string> = {};
+    writeSidebarPref({ setItem: (k, v) => (saved[k] = v) }, true);
+    expect(saved["wp.sidebarCollapsed"]).toBe("true");
+  });
+});
+
+describe("resolveSidebarCollapsed", () => {
+  test("narrow window forces collapsed", () => expect(resolveSidebarCollapsed(false, 999)).toBe(true));
+  test("1000px keeps preference", () => expect(resolveSidebarCollapsed(false, 1000)).toBe(false));
+  test("wide window honours collapsed pref", () => expect(resolveSidebarCollapsed(true, 1400)).toBe(true));
+});
+
+describe("isSidebarToggleShortcut", () => {
+  const base = { key: "b", ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, target: { tagName: "DIV" } };
+  test("Ctrl+B on page toggles", () => expect(isSidebarToggleShortcut(base)).toBe(true));
+  test("uppercase B toggles", () => expect(isSidebarToggleShortcut({ ...base, key: "B" })).toBe(true));
+  test("Cmd+B toggles", () => expect(isSidebarToggleShortcut({ ...base, ctrlKey: false, metaKey: true })).toBe(true));
+  for (const tagName of ["INPUT", "TEXTAREA", "SELECT"]) {
+    test(`ignored while typing in ${tagName}`, () =>
+      expect(isSidebarToggleShortcut({ ...base, target: { tagName } })).toBe(false));
+  }
+  test("ignored in contenteditable", () =>
+    expect(isSidebarToggleShortcut({ ...base, target: { tagName: "DIV", isContentEditable: true } })).toBe(false));
+  test("ignored with Alt", () => expect(isSidebarToggleShortcut({ ...base, altKey: true })).toBe(false));
+  test("ignored with Shift", () => expect(isSidebarToggleShortcut({ ...base, shiftKey: true })).toBe(false));
+  test("plain b ignored", () => expect(isSidebarToggleShortcut({ ...base, ctrlKey: false })).toBe(false));
+});
