@@ -469,7 +469,8 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                       label="Delete"
                       size="sm"
                       onClick={() => void deleteStandupBrag(doc.id)}
-                      className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-danger"
+                      tone="danger"
+                      className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                     />
                   </li>
                 ))}

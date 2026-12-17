@@ -105,6 +105,8 @@ export function ShutdownRitualModal({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
+      closeOnOutsideClick={false}
+      closeOnEscape={false}
       size="md"
       title="End of Workday Ritual"
       description={<span className="font-mono">{summary?.workdayDate ?? targetDate ?? "Today"}</span>}

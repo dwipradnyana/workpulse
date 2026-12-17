@@ -18,9 +18,26 @@ export function writeSidebarPref(storage: Pick<Storage, "setItem"> | null, colla
   }
 }
 
-/** Narrow windows always show the collapsed sidebar; wider ones follow the preference. */
-export function resolveSidebarCollapsed(pref: boolean, windowWidth: number): boolean {
-  return pref || windowWidth < SIDEBAR_AUTO_COLLAPSE_WIDTH;
+export interface SidebarState {
+  /** Stored preference, used while the window is wide. */
+  pref: boolean;
+  /** Session-only: user expanded the sidebar while the window is narrow. */
+  narrowExpanded: boolean;
+}
+
+export function isNarrowWindow(windowWidth: number): boolean {
+  return windowWidth < SIDEBAR_AUTO_COLLAPSE_WIDTH;
+}
+
+/** Narrow windows collapse the sidebar unless the user expanded it this session; wide ones follow the preference. */
+export function resolveSidebarCollapsed(pref: boolean, windowWidth: number, narrowExpanded = false): boolean {
+  return isNarrowWindow(windowWidth) ? !narrowExpanded : pref;
+}
+
+/** Narrow: flip the session override, keep the stored preference. Wide: flip and store the preference. */
+export function toggleSidebar(state: SidebarState, windowWidth: number): SidebarState {
+  if (isNarrowWindow(windowWidth)) return { pref: state.pref, narrowExpanded: !state.narrowExpanded };
+  return { pref: !state.pref, narrowExpanded: false };
 }
 
 export interface ShortcutEventLike {

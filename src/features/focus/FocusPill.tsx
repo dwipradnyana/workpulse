@@ -26,7 +26,8 @@ export function FocusPill({ focus, onError }: FocusPillProps) {
   };
 
   const pillAction =
-    "rounded-full p-1 text-fg-muted transition-colors hover:bg-hover hover:text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "rounded-full p-1 transition-colors hover:bg-hover outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const neutralAction = "text-fg-muted hover:text-fg";
 
   if (focus.status === "idle") {
     return (
@@ -60,7 +61,7 @@ export function FocusPill({ focus, onError }: FocusPillProps) {
       <div className="flex items-center border-l border-border pl-1">
         {isRunning ? (
           <Tooltip content="Pause">
-            <button type="button" aria-label="Pause" onClick={() => void handleAction(() => pauseFocus())} className={pillAction}>
+            <button type="button" aria-label="Pause" onClick={() => void handleAction(() => pauseFocus())} className={cn(pillAction, neutralAction)}>
               <Pause className="h-3.5 w-3.5" />
             </button>
           </Tooltip>
@@ -91,7 +92,7 @@ export function FocusPill({ focus, onError }: FocusPillProps) {
             type="button"
             aria-label="Cancel session"
             onClick={() => void handleAction(() => stopFocus(false))}
-            className={cn(pillAction, "hover:text-danger")}
+            className={cn(pillAction, "text-fg-muted hover:text-danger")}
           >
             <Square className="h-3 w-3" />
           </button>

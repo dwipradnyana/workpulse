@@ -384,7 +384,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                       label="Remove decision"
                       size="sm"
                       onClick={() => setDecisions((prev) => prev.filter((_, i) => i !== idx))}
-                      className="hover:text-danger"
+                      tone="danger"
                     />
                   </li>
                 ))}
@@ -450,7 +450,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                           label="Remove action item"
                           size="sm"
                           onClick={() => setActionItems((prev) => prev.filter((_, i) => i !== idx))}
-                          className="hover:text-danger"
+                          tone="danger"
                         />
                       </div>
 
@@ -485,7 +485,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                         </div>
 
                         {item.persistedId && !item.promotedPriorityId ? (
-                          <Button size="sm" variant="ghost" icon={ArrowUpRight} onClick={() => void handlePromote(item)} className="text-accent">
+                          <Button size="sm" variant="ghost" icon={ArrowUpRight} onClick={() => void handlePromote(item)} tone="accent">
                             Promote to Priority
                           </Button>
                         ) : item.promotedPriorityId ? (
@@ -571,7 +571,8 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                   label="Delete"
                   size="sm"
                   onClick={() => void deleteMeetingNote(m.id)}
-                  className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-danger"
+                  tone="danger"
+                      className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                 />
               </li>
             ))}

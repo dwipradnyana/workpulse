@@ -35,7 +35,7 @@ export function FocusRecoveryModal({
       description="An unfinished focus session was found from before the app closed or restarted."
       footer={
         <>
-          <Button variant="ghost" onClick={() => void handleChoice("discard")} className="hover:text-danger">
+          <Button variant="ghost" onClick={() => void handleChoice("discard")} tone="danger">
             Discard
           </Button>
           <Button onClick={() => void handleChoice("complete")}>Mark Complete</Button>

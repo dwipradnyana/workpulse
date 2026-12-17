@@ -232,7 +232,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                             label="Save"
                             size="sm"
                             onClick={() => void handleSavePriorityEdit(item.id)}
-                            className="text-success"
+                            tone="success"
                           />
                         </div>
                       ) : (
@@ -251,7 +251,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                               label="Start focus session for this priority"
                               size="sm"
                               onClick={() => void startFocus(item.id)}
-                              className="text-accent"
+                              tone="accent"
                             />
                           </Tooltip>
                         )}
@@ -275,7 +275,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                             label="Delete"
                             size="sm"
                             onClick={() => void deletePriority(item.id)}
-                            className="hover:text-danger"
+                            tone="danger"
                           />
                         </Tooltip>
                       </div>
@@ -323,7 +323,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                         disabled={todayFull}
                         onClick={() => void handlePromote(item.id)}
                         title={todayFull ? "Today is full (max 3)" : "Promote to Today"}
-                        className="text-accent"
+                        tone="accent"
                       >
                         Promote
                       </Button>
@@ -332,7 +332,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                         label="Delete"
                         size="sm"
                         onClick={() => void deletePriority(item.id)}
-                        className="hover:text-danger"
+                        tone="danger"
                       />
                     </div>
                   </li>
@@ -434,7 +434,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                             label="Save"
                             size="sm"
                             onClick={() => void handleSaveLogEdit(log)}
-                            className="text-success"
+                            tone="success"
                           />
                         </div>
                       ) : (
@@ -475,7 +475,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                             label="Delete"
                             size="sm"
                             onClick={() => void deleteLog(log.id)}
-                            className="hover:text-danger"
+                            tone="danger"
                           />
                         </Tooltip>
                       </div>

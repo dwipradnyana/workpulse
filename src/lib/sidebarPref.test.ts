@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   isSidebarToggleShortcut,
   toShortcutEvent,
+  toggleSidebar,
   readSidebarPref,
   resolveSidebarCollapsed,
   writeSidebarPref,
@@ -83,5 +84,25 @@ describe("toShortcutEvent", () => {
   test("keeps getter-backed modifier keys so Ctrl+B is recognised", () => {
     const event = toShortcutEvent(new FakeKeyboardEvent() as unknown as KeyboardEvent);
     expect(isSidebarToggleShortcut(event)).toBe(true);
+  });
+});
+
+describe("narrow-window toggle", () => {
+  test("toggling while narrow expands the sidebar for the session", () => {
+    const next = toggleSidebar({ pref: false, narrowExpanded: false }, 900);
+    expect(resolveSidebarCollapsed(next.pref, 900, next.narrowExpanded)).toBe(false);
+  });
+  test("toggling while narrow leaves the stored preference alone", () => {
+    expect(toggleSidebar({ pref: true, narrowExpanded: false }, 900).pref).toBe(true);
+  });
+  test("toggling again while narrow collapses it", () => {
+    const next = toggleSidebar({ pref: false, narrowExpanded: true }, 900);
+    expect(resolveSidebarCollapsed(next.pref, 900, next.narrowExpanded)).toBe(true);
+  });
+  test("toggling while wide flips and stores the preference", () => {
+    expect(toggleSidebar({ pref: false, narrowExpanded: false }, 1400)).toEqual({ pref: true, narrowExpanded: false });
+  });
+  test("narrow override is ignored once the window is wide", () => {
+    expect(resolveSidebarCollapsed(true, 1400, true)).toBe(true);
   });
 });

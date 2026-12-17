@@ -205,7 +205,8 @@ export function ObsidianSyncView({
               disabled={busy || !vaultPath.trim()}
               onClick={() => void runSync("all")}
               icon={RefreshCw}
-              className={cn("text-accent", busy && "[&>svg]:animate-spin")}
+              tone="accent"
+              className={cn(busy && "[&>svg]:animate-spin")}
             >
               Sync All Now
             </Button>

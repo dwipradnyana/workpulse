@@ -1,6 +1,6 @@
 export { Badge, type BadgeTone } from "./Badge";
 export { Banner, type BannerTone } from "./Banner";
-export { Button, buttonVariants, focusRing, type ButtonProps, type ButtonVariant } from "./Button";
+export { Button, focusRing, type ButtonProps, type ButtonTone, type ButtonVariant } from "./Button";
 export { Card, CardHeader } from "./Card";
 export { EmptyState } from "./EmptyState";
 export { Field } from "./Field";

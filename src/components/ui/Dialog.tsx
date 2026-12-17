@@ -11,6 +11,8 @@ export function Dialog({
   title,
   description,
   dismissible = true,
+  closeOnOutsideClick = dismissible,
+  closeOnEscape = dismissible,
   size = "md",
   children,
   footer,
@@ -19,13 +21,21 @@ export function Dialog({
   onOpenChange?: (open: boolean) => void;
   title: ReactNode;
   description?: ReactNode;
+  /** Shows the close button and allows closing at all. */
   dismissible?: boolean;
+  /** Close when clicking the backdrop. Defaults to `dismissible`. */
+  closeOnOutsideClick?: boolean;
+  /** Close on Escape. Defaults to `dismissible`. */
+  closeOnEscape?: boolean;
   size?: keyof typeof sizes;
   children?: ReactNode;
   footer?: ReactNode;
 }) {
-  const block = (e: Event) => {
-    if (!dismissible) e.preventDefault();
+  const blockOutside = (e: Event) => {
+    if (!closeOnOutsideClick) e.preventDefault();
+  };
+  const blockEscape = (e: KeyboardEvent) => {
+    if (!closeOnEscape) e.preventDefault();
   };
 
   return (
@@ -33,9 +43,9 @@ export function Dialog({
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="wp-fade-in fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
         <RadixDialog.Content
-          onEscapeKeyDown={block}
-          onPointerDownOutside={block}
-          onInteractOutside={block}
+          onEscapeKeyDown={blockEscape}
+          onPointerDownOutside={blockOutside}
+          onInteractOutside={blockOutside}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "wp-pop-in fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-modal border border-border bg-surface text-fg shadow-overlay outline-none",
