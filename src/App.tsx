@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { getSettings, subscribeDataChanged } from "./lib/tauri";
 import { applyTheme } from "./lib/theme";
 import type { ThemeMode } from "./lib/types";
 import { MainCockpit } from "./windows/MainCockpit";
 import { QuickCapture } from "./windows/QuickCapture";
+
+const Gallery = import.meta.env.DEV ? lazy(() => import("./components/ui/Gallery")) : null;
 
 export function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>("dark");
@@ -47,6 +49,14 @@ export function App() {
 
   const params = new URLSearchParams(window.location.search);
   const windowMode = params.get("window");
+
+  if (Gallery && windowMode === "ui-gallery") {
+    return (
+      <Suspense fallback={null}>
+        <Gallery />
+      </Suspense>
+    );
+  }
 
   if (windowMode === "quick-capture") {
     return <QuickCapture />;
