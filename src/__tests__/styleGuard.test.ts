@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
  * Files (or directories) already moved to the design-token system.
  * Each redesign task appends its files here.
  */
-export const MIGRATED_FILES: string[] = ["src/index.css", "index.html", "src/components/ui", "src/components/shell", "src/windows/MainCockpit.tsx", "src/features/today/TodayView.tsx", "src/features/shutdown/MorningCarryOverBanner.tsx", "src/features/ai", "src/features/meetings"];
+export const MIGRATED_FILES: string[] = ["src/index.css", "index.html", "src/components/ui", "src/components/shell", "src/windows/MainCockpit.tsx", "src/features/today/TodayView.tsx", "src/features/shutdown/MorningCarryOverBanner.tsx", "src/features/ai", "src/features/meetings", "src/features/history", "src/features/obsidian"];
 
 const RAW_PALETTE =
   /\b(?:bg|text|border|ring|from|to|via|fill|stroke|outline|divide|placeholder|shadow)-(?:indigo|slate|emerald|amber|red|blue|violet|gray|zinc)-\d/;
