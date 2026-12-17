@@ -1,47 +1,139 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/source-serif-4";
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* ── Raw design tokens (spec §5.1) ─────────────────────────────── */
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --wp-bg: #f8fafc;
-  --wp-sidebar: #f1f5f9;
-  --wp-card: #ffffff;
-  --wp-surface: #f8fafc;
-  --wp-hover: #e2e8f0;
-  --wp-border: #e2e8f0;
-  --wp-border-strong: #cbd5e1;
-  --wp-text: #0f172a;
-  --wp-text-secondary: #334155;
-  --wp-muted: #475569;
-  --wp-subtle: #64748b;
+  --bg: #faf9f5;
+  --sidebar: #f5f4ee;
+  --surface: #ffffff;
+  --surface-2: #f0eee6;
+  --hover: #eceae1;
+  --border: #e8e6dc;
+  --border-strong: #d4d1c4;
+  --fg: #1f1e1d;
+  --fg-secondary: #3d3d3a;
+  --fg-muted: #6b6a65;
+  --fg-subtle: #8f8d85;
+  --accent: #c96442;
+  --accent-hover: #b5573a;
+  --accent-fg: #ffffff;
+  --accent-soft: rgb(201 100 66 / 0.1);
+  --success: #4d7c4f;
+  --success-soft: rgb(77 124 79 / 0.1);
+  --warning: #a86b12;
+  --warning-soft: rgb(168 107 18 / 0.1);
+  --danger: #b4412f;
+  --danger-soft: rgb(180 65 47 / 0.1);
+  --ring: rgb(201 100 66 / 0.4);
+  --overlay-shadow: 0 8px 30px rgb(0 0 0 / 0.12);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --wp-bg: #0f1219;
-  --wp-sidebar: #0b0d13;
-  --wp-card: #141824;
-  --wp-surface: #0f1219;
-  --wp-hover: #1b2130;
-  --wp-border: #262e40;
-  --wp-border-strong: #3b4666;
-  --wp-text: #f1f5f9;
-  --wp-text-secondary: #cbd5e1;
-  --wp-muted: #94a3b8;
-  --wp-subtle: #64748b;
+  --bg: #262624;
+  --sidebar: #1f1e1d;
+  --surface: #30302e;
+  --surface-2: #3a3936;
+  --hover: #3a3936;
+  --border: #3e3d39;
+  --border-strong: #52504b;
+  --fg: #f5f4ee;
+  --fg-secondary: #dddad0;
+  --fg-muted: #a6a39a;
+  --fg-subtle: #7d7a72;
+  --accent: #d97757;
+  --accent-hover: #e08a6d;
+  --accent-fg: #ffffff;
+  --accent-soft: rgb(217 119 87 / 0.14);
+  --success: #7fb77e;
+  --success-soft: rgb(127 183 126 / 0.14);
+  --warning: #e0a84b;
+  --warning-soft: rgb(224 168 75 / 0.14);
+  --danger: #e5735f;
+  --danger-soft: rgb(229 115 95 / 0.14);
+  --ring: rgb(217 119 87 / 0.45);
+  --overlay-shadow: 0 8px 30px rgb(0 0 0 / 0.4);
 }
 
+/* legacy-aliases:start — removed in Task 12 once every screen is migrated */
+:root {
+  --wp-bg: var(--bg);
+  --wp-sidebar: var(--sidebar);
+  --wp-card: var(--surface);
+  --wp-surface: var(--surface-2);
+  --wp-hover: var(--hover);
+  --wp-border: var(--border);
+  --wp-border-strong: var(--border-strong);
+  --wp-text: var(--fg);
+  --wp-text-secondary: var(--fg-secondary);
+  --wp-muted: var(--fg-muted);
+  --wp-subtle: var(--fg-subtle);
+}
+/* legacy-aliases:end */
+
+/* ── Tailwind theme mapping ─────────────────────────────────────── */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-hover: var(--hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-secondary: var(--fg-secondary);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ring: var(--ring);
+
+  --font-sans: "Inter Variable", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+
+  --shadow-overlay: var(--overlay-shadow);
+}
+
+/* ── Base ───────────────────────────────────────────────────────── */
+html,
 body {
   margin: 0;
-  background-color: var(--wp-bg);
-  color: var(--wp-text);
-  font-family: "Segoe UI Variable", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
+  -webkit-font-smoothing: antialiased;
 }
 
-code,
-kbd,
-.font-mono {
-  font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+::selection {
+  background-color: var(--accent-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
