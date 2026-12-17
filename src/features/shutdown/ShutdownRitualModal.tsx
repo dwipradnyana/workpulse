@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Moon, X } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import { Banner, Button, Dialog, Field, Input, Textarea } from "../../components/ui";
 import {
   completeShutdown,
   getShutdownSummary,
@@ -94,192 +95,129 @@ export function ShutdownRitualModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-[560px] rounded-2xl border border-[var(--wp-border-strong)] bg-[var(--wp-card)] p-6 shadow-2xl">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--wp-text)]">
-              <Moon className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-              End of Workday Ritual
-            </h2>
-            <p className="mt-0.5 font-mono text-[11px] text-[var(--wp-muted)]">
-              {summary?.workdayDate ?? targetDate ?? "Today"}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 text-[var(--wp-subtle)] hover:bg-[var(--wp-hover)] hover:text-[var(--wp-text)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+  const metrics = [
+    { value: summary ? `${summary.prioritiesDone} / ${summary.prioritiesTotal}` : "—", label: "Priorities Done" },
+    { value: summary ? `${summary.logsCount} logs` : "—", label: "Captured Today" },
+    { value: summary ? `${summary.focusMinutesTotal} min` : "—", label: "Deep Focus" },
+  ];
 
-        {error && (
-          <div className="mt-3 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
-            {error}
-          </div>
-        )}
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      size="md"
+      title="End of Workday Ritual"
+      description={<span className="font-mono">{summary?.workdayDate ?? targetDate ?? "Today"}</span>}
+      footer={
+        <div className="flex w-full items-center justify-between gap-2.5">
+          <Button disabled={submitting} onClick={() => void handleSkip()}>
+            Skip / Day Off
+          </Button>
+          <Button variant="primary" loading={submitting} onClick={() => void handleComplete()} className="flex-1">
+            {submitting
+              ? "Saving..."
+              : summary?.obsidianSyncEnabled
+                ? "Complete Shutdown & Sync Obsidian"
+                : "Complete Shutdown"}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        {error && <Banner tone="danger">{error}</Banner>}
 
         {conflicts.length > 0 && (
-          <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
-            <div className="flex items-center gap-2 font-semibold">
-              <AlertTriangle className="h-4 w-4 text-amber-500 dark:text-amber-400" />
-              Obsidian file modified manually (SHA-256 mismatch)
-            </div>
-            <p className="mt-1 text-[11px]">
-              Shutdown was saved in SQLite, but the Obsidian file was not overwritten
-              automatically. Resolve the conflict in <strong>Obsidian Sync</strong>.
+          <Banner
+            tone="warning"
+            action={
+              <div className="flex gap-1.5">
+                {onOpenObsidian && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      onClose();
+                      onOpenObsidian();
+                    }}
+                  >
+                    Open Obsidian Sync
+                  </Button>
+                )}
+                <Button size="sm" onClick={onClose}>
+                  Close
+                </Button>
+              </div>
+            }
+          >
+            <div className="font-semibold text-fg">Obsidian file modified manually (SHA-256 mismatch)</div>
+            <p className="mt-0.5 text-[13px]">
+              Shutdown was saved in SQLite, but the Obsidian file was not overwritten automatically. Resolve the conflict in{" "}
+              <strong className="font-semibold">Obsidian Sync</strong>.
             </p>
-            <div className="mt-2 flex gap-2">
-              {onOpenObsidian && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenObsidian();
-                  }}
-                  className="rounded bg-amber-500 px-2.5 py-1 text-[11px] font-medium text-white"
-                >
-                  Open Obsidian Sync
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded border border-amber-500/40 px-2.5 py-1 text-[11px]"
-              >
-                Close
-              </button>
-            </div>
-          </div>
+          </Banner>
         )}
 
-        {/* 3 Metric Cards */}
-        <div className="mt-4 grid grid-cols-3 gap-2.5">
-          <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
-            <div className="text-base font-bold text-[var(--wp-text)]">
-              {summary ? `${summary.prioritiesDone} / ${summary.prioritiesTotal}` : "—"}
+        <div className="grid grid-cols-3 gap-2.5">
+          {metrics.map((m) => (
+            <div key={m.label} className="rounded-control bg-surface-2 p-3">
+              <div className="font-serif text-xl leading-7 font-medium text-fg tabular-nums">{m.value}</div>
+              <div className="text-xs text-fg-muted">{m.label}</div>
             </div>
-            <div className="mt-0.5 text-[11px] text-[var(--wp-muted)]">Priorities Done</div>
-          </div>
-          <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
-            <div className="text-base font-bold text-[var(--wp-text)]">
-              {summary ? `${summary.logsCount} logs` : "—"}
-            </div>
-            <div className="mt-0.5 text-[11px] text-[var(--wp-muted)]">Captured Today</div>
-          </div>
-          <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
-            <div className="text-base font-bold text-[var(--wp-text)]">
-              {summary ? `${summary.focusMinutesTotal} min` : "—"}
-            </div>
-            <div className="mt-0.5 text-[11px] text-[var(--wp-muted)]">Deep Focus</div>
-          </div>
+          ))}
         </div>
 
-        {/* Unfinished Priorities */}
-        <div className="mt-4 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--wp-muted)]">
-            Unfinished Priority (Carry-Over)
-          </div>
+        <div>
+          <div className="text-[13px] font-medium text-fg-secondary">Unfinished priority (carry-over)</div>
           {!summary || summary.unfinishedPriorities.length === 0 ? (
-            <p className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
+            <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-success">
               <CheckCircle2 className="h-3.5 w-3.5" />
               All priorities for today are complete!
             </p>
           ) : (
-            <div className="mt-2 space-y-1.5">
+            <ul className="mt-1.5 space-y-1">
               {summary.unfinishedPriorities.map((p) => (
-                <label
-                  key={p.id}
-                  className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[var(--wp-border)] bg-[var(--wp-card)] px-2.5 py-1.5 text-xs"
-                >
-                  <span className="truncate text-[var(--wp-text)]">{p.title}</span>
-                  <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-indigo-600 dark:text-indigo-300">
-                    <input
-                      type="checkbox"
-                      checked={parkIds.includes(p.id)}
-                      onChange={() => togglePark(p.id)}
-                      className="accent-indigo-500"
-                    />
-                    Park for tomorrow
-                  </span>
-                </label>
+                <li key={p.id}>
+                  <label className="flex cursor-pointer items-center justify-between gap-2 rounded-control border border-border px-3 py-2 text-sm hover:bg-hover">
+                    <span className="truncate text-fg">{p.title}</span>
+                    <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-fg-muted">
+                      <input
+                        type="checkbox"
+                        checked={parkIds.includes(p.id)}
+                        onChange={() => togglePark(p.id)}
+                        className="h-3.5 w-3.5 accent-accent"
+                      />
+                      Park for tomorrow
+                    </span>
+                  </label>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
 
-        {/* Today's Small Win */}
-        <div className="mt-3 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            Today&apos;s Small Win
-          </div>
-          <input
-            type="text"
-            value={smallWin}
-            onChange={(e) => setSmallWin(e.target.value)}
-            placeholder="Write one small win from today..."
-            className="mt-1.5 w-full bg-transparent text-xs text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:outline-none"
-          />
-        </div>
+        <Field label="Today's small win">
+          <Input value={smallWin} onChange={(e) => setSmallWin(e.target.value)} placeholder="Write one small win from today..." />
+        </Field>
 
-        {/* Quick Reflection */}
-        <div className="mt-3 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--wp-muted)]">
-            Quick Reflection / Note for Tomorrow Morning
-          </div>
-          <textarea
+        <Field label="Quick reflection / note for tomorrow morning">
+          <Textarea
             rows={2}
+            autoGrow
             value={reflection}
             onChange={(e) => setReflection(e.target.value)}
             placeholder="e.g. Tomorrow at 09:00, continue testing staging DB..."
-            className="mt-1.5 w-full resize-none bg-transparent text-xs text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:outline-none"
           />
-        </div>
+        </Field>
 
-        {/* Obsidian Mirror Indicator */}
-        <div className="mt-3 flex items-center justify-between rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-2 text-[11px]">
-          <span className="font-mono text-[var(--wp-muted)]">
+        <div className="flex items-center justify-between gap-2 rounded-control bg-surface-2 px-3 py-2 text-xs">
+          <span className="truncate font-mono text-fg-muted">
             Mirror: {summary?.obsidianTargetRelPath ?? "WorkPulse/Daily/..."}
           </span>
-          <span
-            className={
-              summary?.obsidianSyncEnabled
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-[var(--wp-subtle)]"
-            }
-          >
+          <span className={summary?.obsidianSyncEnabled ? "shrink-0 text-success" : "shrink-0 text-fg-subtle"}>
             {summary?.obsidianSyncEnabled ? "✓ Auto-Sync Enabled" : "Obsidian Sync Off"}
           </span>
         </div>
-
-        {/* Actions */}
-        <div className="mt-4 flex items-center justify-between gap-2.5">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => void handleSkip()}
-            className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-4 py-2 text-xs font-medium text-[var(--wp-text-secondary)] hover:bg-[var(--wp-hover)] disabled:opacity-40"
-          >
-            Skip / Day Off
-          </button>
-
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => void handleComplete()}
-            className="flex-1 rounded-lg bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-40"
-          >
-            {submitting
-              ? "Saving..."
-              : summary?.obsidianSyncEnabled
-              ? "Complete Shutdown & Sync Obsidian"
-              : "Complete Shutdown"}
-          </button>
-        </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

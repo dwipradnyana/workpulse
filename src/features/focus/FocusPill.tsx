@@ -1,4 +1,6 @@
 import { Check, Pause, Play, Square } from "lucide-react";
+import { Tooltip } from "../../components/ui";
+import { cn } from "../../lib/cn";
 import { pauseFocus, resumeFocus, startFocus, stopFocus } from "../../lib/tauri";
 import type { FocusSnapshot } from "../../lib/types";
 
@@ -23,92 +25,77 @@ export function FocusPill({ focus, onError }: FocusPillProps) {
     }
   };
 
+  const pillAction =
+    "rounded-full p-1 text-fg-muted transition-colors hover:bg-hover hover:text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
   if (focus.status === "idle") {
     return (
       <button
         type="button"
         onClick={() => void handleAction(() => startFocus(null, focus.plannedMinutes))}
-        className="flex items-center gap-2 rounded-full border border-indigo-500/35 bg-indigo-500/10 px-3 py-1.5 text-xs transition hover:bg-indigo-500/20"
+        className="inline-flex h-8 items-center gap-2 rounded-full bg-surface-2 px-3 text-[13px] text-fg-secondary transition-colors hover:bg-hover outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Play className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
-        <span className="text-[var(--wp-text-secondary)]">Focus</span>
-        <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">
-          {formatClock(focus.remainingSeconds)}
-        </span>
+        <Play className="h-3.5 w-3.5 text-accent" />
+        Focus
+        <span className="font-mono text-xs font-semibold text-fg tabular-nums">{formatClock(focus.remainingSeconds)}</span>
       </button>
     );
   }
 
   const isRunning = focus.status === "running";
   const reasonLabel =
-    focus.pauseReason === "sleep"
-      ? "Sleep"
-      : focus.pauseReason === "idle"
-      ? "Idle"
-      : "Paused";
+    focus.pauseReason === "sleep" ? "Sleep" : focus.pauseReason === "idle" ? "Idle" : "Paused";
 
   return (
-    <div
-      className={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs ${
-        isRunning
-          ? "border-emerald-500/40 bg-emerald-500/10"
-          : "border-amber-500/40 bg-amber-500/10"
-      }`}
-    >
+    <div className="inline-flex h-8 items-center gap-2 rounded-full bg-surface-2 pr-1 pl-3 text-[13px]">
       <span
-        className={`h-2 w-2 rounded-full ${
-          isRunning ? "animate-pulse bg-emerald-500 dark:bg-emerald-400" : "bg-amber-500 dark:bg-amber-400"
-        }`}
+        className={cn("h-2 w-2 shrink-0 rounded-full", isRunning ? "animate-pulse bg-success" : "bg-warning")}
+        aria-hidden
       />
-      <span className="max-w-[140px] truncate text-[var(--wp-text)]">
-        {focus.priorityTitle ?? (isRunning ? "Focus" : reasonLabel)}
-      </span>
-      <span
-        className={`font-mono font-semibold ${
-          isRunning
-            ? "text-emerald-700 dark:text-emerald-300"
-            : "text-amber-700 dark:text-amber-300"
-        }`}
-      >
+      <span className="max-w-[140px] truncate text-fg">{focus.priorityTitle ?? (isRunning ? "Focus" : reasonLabel)}</span>
+      <span className={cn("font-mono text-xs font-semibold tabular-nums", isRunning ? "text-success" : "text-warning")}>
         {formatClock(focus.remainingSeconds)}
       </span>
 
-      <div className="ml-1 flex items-center gap-1 border-l border-[var(--wp-border)] pl-1.5">
+      <div className="flex items-center border-l border-border pl-1">
         {isRunning ? (
-          <button
-            type="button"
-            title="Pause"
-            onClick={() => void handleAction(() => pauseFocus())}
-            className="rounded p-0.5 text-[var(--wp-text-secondary)] hover:bg-[var(--wp-hover)] hover:text-[var(--wp-text)]"
-          >
-            <Pause className="h-3.5 w-3.5" />
-          </button>
+          <Tooltip content="Pause">
+            <button type="button" aria-label="Pause" onClick={() => void handleAction(() => pauseFocus())} className={pillAction}>
+              <Pause className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
         ) : (
+          <Tooltip content="Resume">
+            <button
+              type="button"
+              aria-label="Resume"
+              onClick={() => void handleAction(() => resumeFocus())}
+              className={cn(pillAction, "text-warning")}
+            >
+              <Play className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
+        )}
+        <Tooltip content="Complete session">
           <button
             type="button"
-            title="Resume"
-            onClick={() => void handleAction(() => resumeFocus())}
-            className="rounded p-0.5 text-amber-600 hover:bg-[var(--wp-hover)] dark:text-amber-300"
+            aria-label="Complete session"
+            onClick={() => void handleAction(() => stopFocus(true))}
+            className={cn(pillAction, "text-success")}
           >
-            <Play className="h-3.5 w-3.5" />
+            <Check className="h-3.5 w-3.5" />
           </button>
-        )}
-        <button
-          type="button"
-          title="Complete session"
-          onClick={() => void handleAction(() => stopFocus(true))}
-          className="rounded p-0.5 text-emerald-600 hover:bg-[var(--wp-hover)] dark:text-emerald-400"
-        >
-          <Check className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          title="Cancel session"
-          onClick={() => void handleAction(() => stopFocus(false))}
-          className="rounded p-0.5 text-[var(--wp-muted)] hover:bg-[var(--wp-hover)] hover:text-red-500"
-        >
-          <Square className="h-3 w-3" />
-        </button>
+        </Tooltip>
+        <Tooltip content="Cancel session">
+          <button
+            type="button"
+            aria-label="Cancel session"
+            onClick={() => void handleAction(() => stopFocus(false))}
+            className={cn(pillAction, "hover:text-danger")}
+          >
+            <Square className="h-3 w-3" />
+          </button>
+        </Tooltip>
       </div>
     </div>
   );

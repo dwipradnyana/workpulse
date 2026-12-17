@@ -59,6 +59,7 @@ export function App() {
   }
 
   if (windowMode === "quick-capture") {
+    document.documentElement.dataset.window = "quick-capture";
     return <QuickCapture />;
   }
 

@@ -128,6 +128,12 @@ body {
   line-height: 22px;
 }
 
+/* Quick Capture is a transparent frameless window: only its rounded box is painted. */
+html[data-window="quick-capture"],
+html[data-window="quick-capture"] body {
+  background: transparent;
+}
+
 ::selection {
   background-color: var(--accent-soft);
 }

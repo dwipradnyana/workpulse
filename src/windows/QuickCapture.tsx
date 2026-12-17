@@ -6,7 +6,9 @@ import {
   listPriorities,
   subscribeDataChanged,
 } from "../lib/tauri";
-import { getTagClass, PRESET_TAGS } from "../lib/tags";
+import { Badge, Kbd } from "../components/ui";
+import { cn } from "../lib/cn";
+import { getTagTone, PRESET_TAGS } from "../lib/tags";
 import type { Priority } from "../lib/types";
 
 export function QuickCapture() {
@@ -132,10 +134,10 @@ export function QuickCapture() {
     <div className="h-screen w-screen bg-transparent p-1.5">
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="flex h-full flex-col justify-between rounded-xl border border-[var(--wp-border-strong)] bg-[var(--wp-card)]/95 px-4 py-3 shadow-2xl backdrop-blur-md"
+        className="flex h-full flex-col justify-between rounded-modal border border-border bg-surface px-4 py-3 shadow-overlay"
       >
-        <div className="flex items-center gap-3 border-b border-[var(--wp-border)] pb-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">
+        <div className="flex items-center gap-3 border-b border-border pb-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
             <Zap className="h-4 w-4" />
           </div>
           <input
@@ -145,26 +147,25 @@ export function QuickCapture() {
             onChange={(e) => setText(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Quick log what you just finished... (type #win, #task, #blocker)"
-            className="flex-1 bg-transparent text-sm text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:outline-none"
+            aria-label="Quick log"
+            className="min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-subtle"
           />
           <button
             type="submit"
             disabled={saving || !text.trim()}
-            className="rounded-md bg-indigo-500 px-3 py-1 text-xs font-medium text-white transition hover:bg-indigo-400 disabled:opacity-40"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control bg-accent px-2.5 text-[13px] font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-40"
           >
             {saving ? "..." : "Save Log"}
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-2 text-[11px]">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[var(--wp-muted)]">Priority:</span>
+        <div className="flex items-center justify-between gap-2 pt-2 text-xs">
+          <label className="flex shrink-0 items-center gap-1.5 text-fg-muted">
+            Priority
             <select
               value={selectedPriorityId}
-              onChange={(e) =>
-                setSelectedPriorityId(e.target.value === "" ? "" : Number(e.target.value))
-              }
-              className="max-w-[200px] truncate rounded border border-[var(--wp-border-strong)] bg-[var(--wp-surface)] px-2 py-1 text-[11px] text-[var(--wp-text-secondary)] focus:border-indigo-500 focus:outline-none"
+              onChange={(e) => setSelectedPriorityId(e.target.value === "" ? "" : Number(e.target.value))}
+              className="h-6 w-[150px] truncate rounded-[6px] border border-border bg-surface px-1.5 text-xs text-fg-secondary outline-none focus:border-accent"
             >
               <option value="">Unlinked</option>
               {priorities.map((p) => (
@@ -173,23 +174,21 @@ export function QuickCapture() {
                 </option>
               ))}
             </select>
-          </div>
+          </label>
 
           {error ? (
-            <span className="text-red-500 dark:text-red-400">{error}</span>
+            <span className="truncate text-danger">{error}</span>
           ) : tagSuggestions.length > 0 ? (
             <div className="flex items-center gap-1">
-              <span className="text-[var(--wp-muted)]">Tab:</span>
+              <Kbd className="h-4 text-[10px]">Tab</Kbd>
               {tagSuggestions.map((tag, idx) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => applyTagSuggestion(tag)}
-                  className={`rounded-full border px-2 py-0.5 font-mono transition ${getTagClass(tag)} ${
-                    idx === activeTagIdx ? "ring-1 ring-indigo-400" : "opacity-75"
-                  }`}
-                >
-                  {tag}
+                <button key={tag} type="button" onClick={() => applyTagSuggestion(tag)} className="rounded-full">
+                  <Badge
+                    tone={getTagTone(tag)}
+                    className={cn(idx === activeTagIdx ? "ring-1 ring-accent" : "opacity-70")}
+                  >
+                    {tag}
+                  </Badge>
                 </button>
               ))}
             </div>
@@ -200,9 +199,9 @@ export function QuickCapture() {
                   key={tag}
                   type="button"
                   onClick={() => togglePresetChip(tag)}
-                  className={`rounded-full border px-2 py-0.5 font-mono transition hover:opacity-100 ${getTagClass(tag)} opacity-85`}
+                  className="rounded-full opacity-80 transition-opacity hover:opacity-100"
                 >
-                  {tag}
+                  <Badge tone={getTagTone(tag)}>{tag}</Badge>
                 </button>
               ))}
             </div>
