@@ -122,7 +122,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = send_notification(
                     app_handle,
                     "WorkPulse Ready",
-                    "Windows toast notification & tray aktif!",
+                    "Windows toast notifications & system tray are active!",
                 );
             }
             "quit" => {

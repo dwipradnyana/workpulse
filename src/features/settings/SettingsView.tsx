@@ -7,7 +7,11 @@ import {
   Download,
   KeyRound,
   Keyboard,
+  Monitor,
+  Moon,
+  Palette,
   ShieldAlert,
+  Sun,
   Timer,
   Upload,
 } from "lucide-react";
@@ -25,11 +29,18 @@ import {
   updateHotkey,
   updateSettings,
 } from "../../lib/tauri";
-import type { AiProviderKind, AppSettings, HealthStatus } from "../../lib/types";
+import { applyTheme } from "../../lib/theme";
+import type { AiProviderKind, AppSettings, HealthStatus, ThemeMode } from "../../lib/types";
 
 const HOTKEY_PRESETS = ["Ctrl+Alt+Space", "Alt+Shift+Space", "Ctrl+Shift+L"] as const;
 const GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"] as const;
 const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"] as const;
+
+const THEME_OPTIONS: { id: ThemeMode; label: string; icon: typeof Moon }[] = [
+  { id: "dark", label: "Dark", icon: Moon },
+  { id: "light", label: "Light", icon: Sun },
+  { id: "system", label: "System", icon: Monitor },
+];
 
 interface SettingsViewProps {
   onSettingsUpdated?: (settings: AppSettings) => void;
@@ -39,6 +50,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [health, setHealth] = useState<HealthStatus | null>(null);
 
+  const [theme, setTheme] = useState<ThemeMode>("dark");
   const [workStart, setWorkStart] = useState("09:00");
   const [workEnd, setWorkEnd] = useState("17:30");
   const [cutoffHour, setCutoffHour] = useState("04:00");
@@ -69,6 +81,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
   useEffect(() => {
     void getSettings().then((s) => {
       setSettings(s);
+      setTheme(s.theme);
       setWorkStart(s.workStart);
       setWorkEnd(s.workEnd);
       setCutoffHour(s.workdayCutoffHour);
@@ -89,6 +102,19 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     void getAutostartEnabled().then(setAutostart).catch(() => {});
   }, []);
 
+  const handleSelectTheme = async (nextTheme: ThemeMode) => {
+    setError(null);
+    setTheme(nextTheme);
+    applyTheme(nextTheme);
+    try {
+      const updated = await updateSettings({ theme: nextTheme });
+      setSettings(updated);
+      onSettingsUpdated?.(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save theme");
+    }
+  };
+
   const handleSaveWorkday = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -102,9 +128,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       });
       setSettings(updated);
       onSettingsUpdated?.(updated);
-      setSaveMsg("Pengaturan jam kerja & shutdown tersimpan.");
+      setSaveMsg("Workday & shutdown schedule saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan settings");
+      setError(err instanceof Error ? err.message : "Failed to save settings");
     }
   };
 
@@ -121,9 +147,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       });
       setSettings(updated);
       onSettingsUpdated?.(updated);
-      setFocusMsg("Pengaturan Focus & Wellness tersimpan.");
+      setFocusMsg("Focus & wellness settings saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan pengaturan fokus");
+      setError(err instanceof Error ? err.message : "Failed to save focus settings");
     }
   };
 
@@ -132,9 +158,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     setError(null);
     setAiMsg(null);
     if ((aiProvider === "groq" || aiProvider === "gemini") && !aiPrivacyAck) {
-      setError(
-        "Centang persetujuan privasi terlebih dahulu sebelum mengaktifkan AI Cloud."
-      );
+      setError("Please check the privacy disclosure before enabling a cloud AI provider.");
       return;
     }
     try {
@@ -148,9 +172,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       });
       setSettings(updated);
       onSettingsUpdated?.(updated);
-      setAiMsg("Konfigurasi AI tersimpan.");
+      setAiMsg("AI configuration saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan konfigurasi AI");
+      setError(err instanceof Error ? err.message : "Failed to save AI configuration");
     }
   };
 
@@ -168,10 +192,10 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       onSettingsUpdated?.(updated);
       setApiKeyInput("");
       setAiMsg(
-        `API Key ${activeCloudProvider.toUpperCase()} disimpan aman di Credential Manager OS.`
+        `${activeCloudProvider.toUpperCase()} API key stored securely in OS Credential Manager.`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan API Key");
+      setError(err instanceof Error ? err.message : "Failed to save API key");
     }
   };
 
@@ -182,22 +206,22 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       const updated = await deleteAiApiKey(activeCloudProvider);
       setSettings(updated);
       onSettingsUpdated?.(updated);
-      setAiMsg(`API Key ${activeCloudProvider.toUpperCase()} dihapus.`);
+      setAiMsg(`${activeCloudProvider.toUpperCase()} API key removed.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menghapus API Key");
+      setError(err instanceof Error ? err.message : "Failed to remove API key");
     }
   };
 
   const handleTestAi = async () => {
     if (aiProvider === "none") return;
     setError(null);
-    setAiMsg(`Menguji koneksi ${aiProvider}...`);
+    setAiMsg(`Testing ${aiProvider} connection...`);
     try {
       const msg = await testAiConnection(aiProvider);
       setAiMsg(msg);
     } catch (err) {
       setAiMsg(null);
-      setError(err instanceof Error ? err.message : "Tes koneksi AI gagal");
+      setError(err instanceof Error ? err.message : "AI connection test failed");
     }
   };
 
@@ -210,9 +234,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       const refreshed = await getSettings();
       setSettings(refreshed);
       onSettingsUpdated?.(refreshed);
-      setHotkeyMsg(`Shortcut aktif: ${status.shortcut}`);
+      setHotkeyMsg(`Active shortcut: ${status.shortcut}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Shortcut bentrok atau tidak valid");
+      setError(err instanceof Error ? err.message : "Shortcut conflicted or invalid");
     }
   };
 
@@ -220,9 +244,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     setNotifyMsg(null);
     try {
       await sendTestNotification();
-      setNotifyMsg("Toast notification terkirim!");
+      setNotifyMsg("Toast notification sent!");
     } catch (err) {
-      setNotifyMsg(err instanceof Error ? err.message : "Gagal kirim notifikasi");
+      setNotifyMsg(err instanceof Error ? err.message : "Failed to send notification");
     }
   };
 
@@ -231,9 +255,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     try {
       const actual = await setAutostartEnabled(next);
       setAutostart(actual);
-      setSaveMsg(actual ? "Autostart Windows diaktifkan." : "Autostart Windows dinonaktifkan.");
+      setSaveMsg(actual ? "Windows autostart enabled." : "Windows autostart disabled.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengubah autostart Windows");
+      setError(err instanceof Error ? err.message : "Failed to update Windows autostart");
     }
   };
 
@@ -243,10 +267,10 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     try {
       const path = await exportDbBackup();
       if (path) {
-        setBackupMsg(`Backup tersimpan di: ${path}`);
+        setBackupMsg(`Backup saved to: ${path}`);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal export backup database");
+      setError(err instanceof Error ? err.message : "Failed to export database backup");
     }
   };
 
@@ -256,49 +280,85 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     try {
       const ok = await restoreDbBackup();
       if (ok) {
-        setBackupMsg("Database berhasil di-restore. Data telah diperbarui.");
+        setBackupMsg("Database restored successfully. Data has been refreshed.");
         void healthCheck().then(setHealth).catch(() => {});
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal restore database");
+      setError(err instanceof Error ? err.message : "Failed to restore database");
     }
   };
 
   return (
     <div className="space-y-5">
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+        <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
 
-      {/* Multi-Provider AI (Groq, Gemini Free, Ollama Opt-in) */}
-      <section className="rounded-xl border border-[#262E40] bg-[#141824] p-5">
+      {/* Appearance Theme */}
+      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Palette className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--wp-text)]">Appearance Theme</h2>
+              <p className="text-xs text-[var(--wp-muted)]">
+                Choose Dark, Light, or follow your Windows theme automatically.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-1 text-xs">
+            {THEME_OPTIONS.map(({ id, label, icon: Icon }) => {
+              const active = theme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => void handleSelectTheme(id)}
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${
+                    active
+                      ? "bg-indigo-500 text-white"
+                      : "text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Multi-Provider AI + Privacy Disclosure */}
+      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-indigo-400" />
-            <h2 className="text-sm font-semibold text-[#F1F5F9]">
-              AI Provider Gratis &amp; Privasi
+            <KeyRound className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+            <h2 className="text-sm font-semibold text-[var(--wp-text)]">
+              Free AI Provider &amp; Privacy
             </h2>
           </div>
           <div className="flex items-center gap-2 text-[11px]">
             <span
               className={`rounded-full px-2.5 py-0.5 font-medium ${
                 settings?.hasGroqKey
-                  ? "bg-emerald-500/15 text-emerald-400"
-                  : "bg-[#0F1219] text-[#64748B]"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                  : "bg-[var(--wp-surface)] text-[var(--wp-subtle)]"
               }`}
             >
-              Groq Key: {settings?.hasGroqKey ? "Ada" : "Kosong"}
+              Groq Key: {settings?.hasGroqKey ? "Saved" : "Empty"}
             </span>
             <span
               className={`rounded-full px-2.5 py-0.5 font-medium ${
                 settings?.hasGeminiKey
-                  ? "bg-emerald-500/15 text-emerald-400"
-                  : "bg-[#0F1219] text-[#64748B]"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                  : "bg-[var(--wp-surface)] text-[var(--wp-subtle)]"
               }`}
             >
-              Gemini Key: {settings?.hasGeminiKey ? "Ada" : "Kosong"}
+              Gemini Key: {settings?.hasGeminiKey ? "Saved" : "Empty"}
             </span>
           </div>
         </div>
@@ -306,26 +366,26 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
         <form onSubmit={(e) => void handleSaveAiConfig(e)} className="mt-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs">
-              <span className="text-[#94A3B8]">Provider Aktif</span>
+              <span className="text-[var(--wp-muted)]">Active Provider</span>
               <select
                 value={aiProvider}
                 onChange={(e) => setAiProvider(e.target.value as AiProviderKind)}
-                className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#F1F5F9]"
+                className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
               >
-                <option value="none">Off (100% Offline / Template)</option>
-                <option value="groq">Groq Free API (BYOK — Rekomendasi Cloud)</option>
+                <option value="none">Off (100% Offline / Templates)</option>
+                <option value="groq">Groq Free API (BYOK — Recommended Cloud)</option>
                 <option value="gemini">Google Gemini Free API (BYOK)</option>
-                <option value="ollama">Ollama Lokal (Opt-in · RAM ≥ 16 GB)</option>
+                <option value="ollama">Local Ollama (Opt-in · ≥ 16 GB RAM recommended)</option>
               </select>
             </label>
 
             {aiProvider === "groq" && (
               <label className="block text-xs">
-                <span className="text-[#94A3B8]">Model Groq</span>
+                <span className="text-[var(--wp-muted)]">Groq Model</span>
                 <select
                   value={groqModel}
                   onChange={(e) => setGroqModel(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 font-mono text-xs text-[#F1F5F9]"
+                  className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)]"
                 >
                   {GROQ_MODELS.map((m) => (
                     <option key={m} value={m}>
@@ -338,11 +398,11 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
 
             {aiProvider === "gemini" && (
               <label className="block text-xs">
-                <span className="text-[#94A3B8]">Model Gemini</span>
+                <span className="text-[var(--wp-muted)]">Gemini Model</span>
                 <select
                   value={geminiModel}
                   onChange={(e) => setGeminiModel(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 font-mono text-xs text-[#F1F5F9]"
+                  className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)]"
                 >
                   {GEMINI_MODELS.map((m) => (
                     <option key={m} value={m}>
@@ -355,13 +415,13 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
 
             {aiProvider === "ollama" && (
               <label className="block text-xs">
-                <span className="text-[#94A3B8]">Model Ollama Lokal</span>
+                <span className="text-[var(--wp-muted)]">Local Ollama Model</span>
                 <input
                   type="text"
                   value={ollamaModel}
                   onChange={(e) => setOllamaModel(e.target.value)}
                   placeholder="qwen2.5:3b"
-                  className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 font-mono text-xs text-[#F1F5F9]"
+                  className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)]"
                 />
               </label>
             )}
@@ -370,51 +430,51 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
           {aiProvider === "ollama" && (
             <div className="space-y-2">
               <label className="block text-xs">
-                <span className="text-[#94A3B8]">Endpoint URL Ollama</span>
+                <span className="text-[var(--wp-muted)]">Ollama Endpoint URL</span>
                 <input
                   type="text"
                   value={ollamaUrl}
                   onChange={(e) => setOllamaUrl(e.target.value)}
                   placeholder="http://localhost:11434"
-                  className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 font-mono text-xs text-[#F1F5F9]"
+                  className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)]"
                 />
               </label>
-              <p className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-200">
-                <strong>100% Offline &amp; Privat:</strong> Data tidak pernah keluar dari laptop.
-                Catatan: Model 3B membutuhkan ~2.5–4 GB RAM saat aktif (disarankan RAM ≥ 16 GB).
+              <p className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-200">
+                <strong>100% Offline &amp; Private:</strong> Data never leaves your PC. Note: 3B
+                models require ~2.5–4 GB RAM while loaded (16 GB+ RAM recommended).
               </p>
             </div>
           )}
 
           {(aiProvider === "groq" || aiProvider === "gemini") && (
             <>
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-100">
+              <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-100">
                 <div className="flex items-start gap-2">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <div className="space-y-1 leading-relaxed">
-                    <div className="font-semibold text-amber-200">
-                      Peringatan Privasi{" "}
-                      {aiProvider === "gemini" ? "Gemini Free Tier" : "Groq Free Tier"}
+                    <div className="font-semibold text-amber-800 dark:text-amber-200">
+                      Work Data Privacy Notice (
+                      {aiProvider === "gemini" ? "Gemini Free Tier" : "Groq Free Tier"})
                     </div>
                     {aiProvider === "gemini" ? (
-                      <p className="text-amber-100/90">
-                        Ketentuan kuota gratis Google Gemini (di luar EEA/UK/CH) mengizinkan
-                        Google memakai input/output untuk pengembangan produk, pelatihan model, dan
-                        tinjauan manusia. <strong>Jangan kirim data rahasia kantor/klien</strong>{" "}
-                        menggunakan Gemini Free Tier.
+                      <p>
+                        Google Gemini&apos;s unpaid free tier (outside EEA/UK/CH) allows Google to
+                        use submitted prompts and responses for product improvement, model training,
+                        and human review. <strong>Do not send confidential company or client
+                        data</strong> on the Gemini free tier.
                       </p>
                     ) : (
-                      <p className="text-amber-100/90">
-                        Ketentuan standar Groq melarang pelatihan model dari data API, namun
-                        logging operasional sementara dapat berlaku. Tetap hindari mengirim
-                        kredensial, password, atau data rahasia klien.
+                      <p>
+                        Groq&apos;s standard terms prohibit training models on API customer data,
+                        though temporary operational logging may apply. Always avoid sending
+                        credentials, passwords, or confidential client secrets.
                       </p>
                     )}
                   </div>
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-2 text-xs text-[#CBD5E1]">
+              <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--wp-text-secondary)]">
                 <input
                   type="checkbox"
                   checked={aiPrivacyAck}
@@ -422,8 +482,8 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                   className="mt-0.5 accent-indigo-500"
                 />
                 <span>
-                  Saya memahami kebijakan privasi provider cloud ini dan akan meninjau/menyensor
-                  teks sebelum dikirim.
+                  I understand this cloud provider&apos;s privacy terms and will review/redact
+                  sensitive details before sending text.
                 </span>
               </label>
             </>
@@ -434,23 +494,25 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
               type="submit"
               className="rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400"
             >
-              Simpan Konfigurasi AI
+              Save AI Configuration
             </button>
             {aiProvider !== "none" && (
               <button
                 type="button"
                 onClick={() => void handleTestAi()}
-                className="rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#E2E8F0] hover:bg-[#1B2130]"
+                className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
               >
                 Test Connection
               </button>
             )}
-            {aiMsg && <span className="text-xs text-emerald-400">{aiMsg}</span>}
+            {aiMsg && (
+              <span className="text-xs text-emerald-600 dark:text-emerald-400">{aiMsg}</span>
+            )}
           </div>
         </form>
 
         {(aiProvider === "groq" || aiProvider === "gemini") && (
-          <div className="mt-4 border-t border-[#262E40] pt-4">
+          <div className="mt-4 border-t border-[var(--wp-border)] pt-4">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 type="password"
@@ -458,25 +520,25 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                 onChange={(e) => setApiKeyInput(e.target.value)}
                 placeholder={
                   hasActiveCloudKey
-                    ? `•••••••••••• (${activeCloudProvider.toUpperCase()} key tersimpan — ketik baru untuk mengganti)`
+                    ? `•••••••••••• (${activeCloudProvider.toUpperCase()} key saved — enter new key to replace)`
                     : `Paste ${activeCloudProvider.toUpperCase()} API key...`
                 }
-                className="min-w-[240px] flex-1 rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 font-mono text-xs text-[#F1F5F9] placeholder-[#64748B]"
+                className="min-w-[240px] flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)] placeholder-[var(--wp-subtle)]"
               />
               <button
                 type="button"
                 onClick={() => void handleSaveApiKey()}
-                className="rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs font-medium text-[#E2E8F0] hover:bg-[#1B2130]"
+                className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs font-medium text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
               >
-                Simpan Key ({activeCloudProvider})
+                Save Key ({activeCloudProvider})
               </button>
               {hasActiveCloudKey && (
                 <button
                   type="button"
                   onClick={() => void handleDeleteApiKey()}
-                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/20"
+                  className="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 text-xs text-red-700 hover:bg-red-500/20 dark:text-red-300"
                 >
-                  Hapus Key
+                  Remove Key
                 </button>
               )}
             </div>
@@ -484,43 +546,45 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
         )}
       </section>
 
-      {/* Focus Timer, Idle & Optional Micro-Habit Nudges */}
-      <section className="rounded-xl border border-[#262E40] bg-[#141824] p-5">
+      {/* Focus Timer, Idle & Micro-Habit Nudges */}
+      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
         <div className="flex items-center gap-2">
-          <Timer className="h-4 w-4 text-indigo-400" />
-          <h2 className="text-sm font-semibold text-[#F1F5F9]">
-            Focus Timer, Idle &amp; Micro-Habit Nudges (Opsional)
+          <Timer className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+          <h2 className="text-sm font-semibold text-[var(--wp-text)]">
+            Focus Timer, Idle &amp; Micro-Habit Nudges (Optional)
           </h2>
         </div>
 
         <form onSubmit={(e) => void handleSaveFocus(e)} className="mt-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs">
-              <span className="text-[#94A3B8]">Durasi Fokus Default (menit)</span>
+              <span className="text-[var(--wp-muted)]">Default Focus Duration (minutes)</span>
               <input
                 type="number"
                 min={5}
                 max={180}
                 value={focusMinutes}
                 onChange={(e) => setFocusMinutes(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#F1F5F9]"
+                className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
               />
             </label>
             <label className="block text-xs">
-              <span className="text-[#94A3B8]">Batas Idle Auto-Pause (menit, 0 = mati)</span>
+              <span className="text-[var(--wp-muted)]">
+                Idle Auto-Pause Threshold (minutes, 0 = off)
+              </span>
               <input
                 type="number"
                 min={0}
                 max={60}
                 value={idleThresholdMinutes}
                 onChange={(e) => setIdleThresholdMinutes(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#F1F5F9]"
+                className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
               />
             </label>
           </div>
 
           <div className="grid gap-2 pt-1 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#262E40] bg-[#0F1219] p-3 text-xs text-[#CBD5E1]">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 text-xs text-[var(--wp-text-secondary)]">
               <input
                 type="checkbox"
                 checked={eyeRestEnabled}
@@ -528,11 +592,13 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                 className="accent-indigo-500"
               />
               <div>
-                <div className="font-medium text-[#F1F5F9]">20-20-20 Eye Rest</div>
-                <div className="text-[11px] text-[#64748B]">Pengingat tiap 20 menit fokus</div>
+                <div className="font-medium text-[var(--wp-text)]">20-20-20 Eye Rest</div>
+                <div className="text-[11px] text-[var(--wp-subtle)]">
+                  Gentle reminder every 20 minutes of focus
+                </div>
               </div>
             </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#262E40] bg-[#0F1219] p-3 text-xs text-[#CBD5E1]">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 text-xs text-[var(--wp-text-secondary)]">
               <input
                 type="checkbox"
                 checked={waterReminderEnabled}
@@ -540,8 +606,10 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                 className="accent-indigo-500"
               />
               <div>
-                <div className="font-medium text-[#F1F5F9]">Pengingat Minum Air</div>
-                <div className="text-[11px] text-[#64748B]">Notifikasi halus tiap 60 menit fokus</div>
+                <div className="font-medium text-[var(--wp-text)]">Hydration Reminder</div>
+                <div className="text-[11px] text-[var(--wp-subtle)]">
+                  Subtle notification every 60 minutes of focus
+                </div>
               </div>
             </label>
           </div>
@@ -551,68 +619,72 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
               type="submit"
               className="rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400"
             >
-              Simpan Pengaturan Focus
+              Save Focus Settings
             </button>
-            {focusMsg && <span className="text-xs text-emerald-400">{focusMsg}</span>}
+            {focusMsg && (
+              <span className="text-xs text-emerald-600 dark:text-emerald-400">{focusMsg}</span>
+            )}
           </div>
         </form>
       </section>
 
       {/* Workday & Cutoff */}
-      <section className="rounded-xl border border-[#262E40] bg-[#141824] p-5">
-        <h2 className="text-sm font-semibold text-[#F1F5F9]">Jam Kerja &amp; Workday Cutoff</h2>
-        <p className="mt-1 text-xs text-[#94A3B8]">
-          Log yang dibuat setelah tengah malam tetapi sebelum jam cutoff tetap masuk ke hari kerja
-          sebelumnya.
+      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
+        <h2 className="text-sm font-semibold text-[var(--wp-text)]">
+          Workday Schedule &amp; Cutoff
+        </h2>
+        <p className="mt-1 text-xs text-[var(--wp-muted)]">
+          Logs created after midnight but before the cutoff hour remain attached to the current
+          workday.
         </p>
 
         <form onSubmit={(e) => void handleSaveWorkday(e)} className="mt-4 grid gap-3 sm:grid-cols-4">
           <label className="block text-xs">
-            <span className="text-[#94A3B8]">Jam Mulai</span>
+            <span className="text-[var(--wp-muted)]">Work Start</span>
             <input
               type="time"
               value={workStart}
               onChange={(e) => setWorkStart(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#F1F5F9]"
+              className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
             />
           </label>
           <label className="block text-xs">
-            <span className="text-[#94A3B8]">Jam Pulang</span>
+            <span className="text-[var(--wp-muted)]">Work End</span>
             <input
               type="time"
               value={workEnd}
               onChange={(e) => setWorkEnd(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#F1F5F9]"
+              className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
             />
           </label>
           <label className="block text-xs">
-            <span className="text-[#94A3B8]">Workday Cutoff</span>
+            <span className="text-[var(--wp-muted)]">Workday Cutoff</span>
             <input
               type="time"
               value={cutoffHour}
               onChange={(e) => setCutoffHour(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#F1F5F9]"
+              className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
             />
           </label>
           <label className="block text-xs">
-            <span className="text-[#94A3B8]">Shutdown Reminder</span>
+            <span className="text-[var(--wp-muted)]">Shutdown Reminder</span>
             <input
               type="time"
               value={shutdownTime}
               onChange={(e) => setShutdownTime(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#F1F5F9]"
+              className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
             />
           </label>
 
           <div className="sm:col-span-4">
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-[#CBD5E1]">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--wp-text-secondary)]">
               <input
                 type="checkbox"
                 checked={autostart}
                 onChange={(e) => void handleToggleAutostart(e.target.checked)}
                 className="accent-indigo-500"
               />
-              <span>Launch on Windows Startup (otomatis jalan di System Tray saat login)</span>
+              <span>Launch on Windows Startup (stays ready in System Tray)</span>
             </label>
           </div>
 
@@ -621,37 +693,39 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
               type="submit"
               className="rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400"
             >
-              Simpan Jadwal
+              Save Schedule
             </button>
-            {saveMsg && <span className="text-xs text-emerald-400">{saveMsg}</span>}
+            {saveMsg && (
+              <span className="text-xs text-emerald-600 dark:text-emerald-400">{saveMsg}</span>
+            )}
           </div>
         </form>
       </section>
 
       {/* Global Shortcut */}
-      <section className="rounded-xl border border-[#262E40] bg-[#141824] p-5">
+      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Keyboard className="h-4 w-4 text-indigo-400" />
-            <h2 className="text-sm font-semibold text-[#F1F5F9]">
-              Global Shortcut Quick-Capture
+            <Keyboard className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+            <h2 className="text-sm font-semibold text-[var(--wp-text)]">
+              Quick-Capture Global Shortcut
             </h2>
           </div>
           {settings && (
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                 settings.hotkeyStatus.registered
-                  ? "bg-emerald-500/15 text-emerald-400"
-                  : "bg-amber-500/15 text-amber-300"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
               }`}
             >
               {settings.hotkeyStatus.registered ? (
                 <>
-                  <CheckCircle2 className="h-3 w-3" /> Aktif
+                  <CheckCircle2 className="h-3 w-3" /> Active
                 </>
               ) : (
                 <>
-                  <AlertTriangle className="h-3 w-3" /> Bentrok
+                  <AlertTriangle className="h-3 w-3" /> Conflict
                 </>
               )}
             </span>
@@ -666,8 +740,8 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
               onClick={() => void handleApplyHotkey(preset)}
               className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition ${
                 settings?.hotkey === preset
-                  ? "border-indigo-500/60 bg-indigo-500/15 text-indigo-300"
-                  : "border-[#262E40] bg-[#0F1219] text-[#CBD5E1] hover:border-[#3B4666]"
+                  ? "border-indigo-500/60 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
+                  : "border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-text-secondary)] hover:border-[var(--wp-border-strong)]"
               }`}
             >
               {preset}
@@ -680,26 +754,28 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
             type="text"
             value={hotkeyInput}
             onChange={(e) => setHotkeyInput(e.target.value)}
-            className="w-56 rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 font-mono text-xs text-[#F1F5F9] focus:border-indigo-500 focus:outline-none"
+            className="w-56 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)] focus:border-indigo-500 focus:outline-none"
           />
           <button
             type="button"
             onClick={() => void handleApplyHotkey(hotkeyInput)}
-            className="rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs font-medium text-[#E2E8F0] hover:bg-[#1B2130]"
+            className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs font-medium text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
           >
-            Terapkan Shortcut
+            Apply Shortcut
           </button>
-          {hotkeyMsg && <span className="text-xs text-emerald-400">{hotkeyMsg}</span>}
+          {hotkeyMsg && (
+            <span className="text-xs text-emerald-600 dark:text-emerald-400">{hotkeyMsg}</span>
+          )}
         </div>
       </section>
 
       {/* Backup, Restore & Diagnostics */}
-      <section className="space-y-3 rounded-xl border border-[#262E40] bg-[#141824]/70 p-5">
+      <section className="space-y-3 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#E2E8F0]">
-            <Database className="h-4 w-4 text-emerald-400" />
+          <div className="flex items-center gap-2 text-xs font-medium text-[var(--wp-text)]">
+            <Database className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
             <span>SQLite Local DB</span>
-            <span className="font-mono text-[11px] text-[#64748B]">
+            <span className="font-mono text-[11px] text-[var(--wp-subtle)]">
               {health?.dbPath ?? "..."}
             </span>
           </div>
@@ -708,31 +784,33 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
             <button
               type="button"
               onClick={() => void handleExportBackup()}
-              className="flex items-center gap-1.5 rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#E2E8F0] hover:bg-[#1B2130]"
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
             >
-              <Download className="h-3.5 w-3.5 text-indigo-400" />
+              <Download className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
               Backup Database (.db)
             </button>
             <button
               type="button"
               onClick={() => void handleRestoreBackup()}
-              className="flex items-center gap-1.5 rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#E2E8F0] hover:bg-[#1B2130]"
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
             >
-              <Upload className="h-3.5 w-3.5 text-amber-400" />
+              <Upload className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
               Restore Backup
             </button>
             <button
               type="button"
               onClick={() => void handleTestNotification()}
-              className="flex items-center gap-1.5 rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#E2E8F0] hover:bg-[#1B2130]"
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
             >
-              <Bell className="h-3.5 w-3.5 text-indigo-400" />
+              <Bell className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
               Test Notification
             </button>
           </div>
         </div>
         {(backupMsg || notifyMsg) && (
-          <div className="text-xs text-emerald-400">{backupMsg ?? notifyMsg}</div>
+          <div className="text-xs text-emerald-600 dark:text-emerald-400">
+            {backupMsg ?? notifyMsg}
+          </div>
         )}
       </section>
     </div>

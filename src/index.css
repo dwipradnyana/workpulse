@@ -1,11 +1,42 @@
 @import "tailwindcss";
 
-:root {
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --wp-bg: #f8fafc;
+  --wp-sidebar: #f1f5f9;
+  --wp-card: #ffffff;
+  --wp-surface: #f8fafc;
+  --wp-hover: #e2e8f0;
+  --wp-border: #e2e8f0;
+  --wp-border-strong: #cbd5e1;
+  --wp-text: #0f172a;
+  --wp-text-secondary: #334155;
+  --wp-muted: #475569;
+  --wp-subtle: #64748b;
+}
+
+[data-theme="dark"] {
   color-scheme: dark;
+  --wp-bg: #0f1219;
+  --wp-sidebar: #0b0d13;
+  --wp-card: #141824;
+  --wp-surface: #0f1219;
+  --wp-hover: #1b2130;
+  --wp-border: #262e40;
+  --wp-border-strong: #3b4666;
+  --wp-text: #f1f5f9;
+  --wp-text-secondary: #cbd5e1;
+  --wp-muted: #94a3b8;
+  --wp-subtle: #64748b;
 }
 
 body {
   margin: 0;
+  background-color: var(--wp-bg);
+  color: var(--wp-text);
   font-family: "Segoe UI Variable", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
 }
 

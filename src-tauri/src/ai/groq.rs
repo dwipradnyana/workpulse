@@ -47,7 +47,7 @@ fn build_client() -> Result<Client, String> {
     Client::builder()
         .timeout(Duration::from_secs(30))
         .build()
-        .map_err(|e| format!("Gagal menginisialisasi HTTP client: {e}"))
+        .map_err(|e| format!("Failed to initialize HTTP client: {e}"))
 }
 
 pub async fn complete(
@@ -79,13 +79,13 @@ pub async fn complete(
         .json(&payload)
         .send()
         .await
-        .map_err(|e| format!("Koneksi ke Groq API gagal: {e}"))?;
+        .map_err(|e| format!("Failed to connect to Groq API: {e}"))?;
 
     let status = resp.status();
     let body_text = resp
         .text()
         .await
-        .map_err(|e| format!("Gagal membaca respons Groq API: {e}"))?;
+        .map_err(|e| format!("Failed to read Groq API response: {e}"))?;
 
     if !status.is_success() {
         let detail = serde_json::from_str::<GroqErrorEnvelope>(&body_text)
@@ -97,7 +97,7 @@ pub async fn complete(
     }
 
     let parsed: GroqResponse = serde_json::from_str(&body_text)
-        .map_err(|e| format!("Format respons Groq tidak sesuai ekspektasi: {e}"))?;
+        .map_err(|e| format!("Unexpected Groq response format: {e}"))?;
 
     parsed
         .choices
@@ -105,7 +105,7 @@ pub async fn complete(
         .next()
         .map(|c| c.message.content.trim().to_string())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| "Groq API mengembalikan respons kosong.".to_string())
+        .ok_or_else(|| "Groq API returned an empty response.".to_string())
 }
 
 pub async fn test_connection(api_key: &str, model: &str) -> Result<String, String> {
@@ -116,5 +116,5 @@ pub async fn test_connection(api_key: &str, model: &str) -> Result<String, Strin
         "Health check ping.",
     )
     .await?;
-    Ok(format!("Terhubung ke Groq ({model}) — respons: {reply}"))
+    Ok(format!("Connected to Groq ({model}) — response: {reply}"))
 }

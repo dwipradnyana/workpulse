@@ -286,7 +286,7 @@ pub fn recover_interrupted_focus(
         snap.pending_recovery
             .clone()
             .filter(|r| r.session_id == session_id)
-            .ok_or_else(|| "Sesi fokus untuk dipulihkan tidak ditemukan.".to_string())?
+            .ok_or_else(|| "Focus session to recover was not found.".to_string())?
     };
 
     let default_minutes = {
@@ -388,6 +388,6 @@ pub fn recover_interrupted_focus(
             emit_focus_tick(&app, &snapshot);
             Ok(snapshot)
         }
-        _ => Err("Aksi recovery tidak dikenal. Gunakan 'resume', 'complete', atau 'discard'.".to_string()),
+        _ => Err("Unknown recovery action. Expected 'resume', 'complete', or 'discard'.".to_string()),
     }
 }

@@ -151,7 +151,7 @@ pub fn create_log(
 ) -> Result<WorkLog, String> {
     let trimmed = content.trim();
     if trimmed.is_empty() {
-        return Err("Catatan log tidak boleh kosong.".to_string());
+        return Err("Log entry cannot be empty.".to_string());
     }
 
     let conn = state
@@ -202,7 +202,7 @@ pub fn update_log(
 ) -> Result<(), String> {
     let trimmed = content.trim();
     if trimmed.is_empty() {
-        return Err("Catatan log tidak boleh kosong.".to_string());
+        return Err("Log entry cannot be empty.".to_string());
     }
 
     let conn = state

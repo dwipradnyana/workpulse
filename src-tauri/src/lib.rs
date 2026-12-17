@@ -72,20 +72,20 @@ pub fn run() {
                         }
                         Err(err) => {
                             let msg = format!(
-                                "Shortcut '{saved_hotkey}' gagal didaftarkan ({err}). Pilih kombinasi lain di Settings."
+                                "Shortcut '{saved_hotkey}' failed to register ({err}). Choose another combination in Settings."
                             );
                             eprintln!("Warning: {msg}");
                             initial_status.error = Some(msg);
                             let _ = tray::send_notification(
                                 app.handle(),
-                                "Shortcut Quick Log Bentrok",
-                                "Shortcut global gagal didaftarkan. Buka Settings untuk memilih kombinasi lain.",
+                                "Quick Log Shortcut Conflict",
+                                "Global shortcut could not be registered. Open Settings to choose another combination.",
                             );
                         }
                     },
                     Err(_) => {
                         initial_status.error = Some(format!(
-                            "Format shortcut '{saved_hotkey}' tidak valid. Pilih kombinasi lain di Settings."
+                            "Invalid shortcut format '{saved_hotkey}'. Choose another combination in Settings."
                         ));
                     }
                 }

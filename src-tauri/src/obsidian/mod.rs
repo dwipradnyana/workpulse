@@ -110,7 +110,7 @@ fn render_meeting_markdown_by_id(
                 ))
             },
         )
-        .map_err(|e| format!("Meeting note #{meeting_id} tidak ditemukan: {e}"))?;
+        .map_err(|e| format!("Meeting note #{meeting_id} not found: {e}"))?;
 
     let decisions: Vec<String> = serde_json::from_str(&decisions_raw).unwrap_or_default();
 
@@ -166,7 +166,7 @@ fn render_brag_markdown_by_id(
                 ))
             },
         )
-        .map_err(|e| format!("Dokumen Standup/Brag #{doc_id} tidak ditemukan: {e}"))?;
+        .map_err(|e| format!("Standup/Brag doc #{doc_id} not found: {e}"))?;
 
     let safe_title = sanitize_windows_filename(&title);
     let rel = PathBuf::from("Brag").join(format!("{period_end} - {safe_title}.md"));
@@ -312,16 +312,16 @@ pub fn resolve_conflict(
         "meeting" => {
             let id: i64 = entity_key
                 .parse()
-                .map_err(|_| "ID meeting pada sync state tidak valid.".to_string())?;
+                .map_err(|_| "Invalid meeting ID in sync state.".to_string())?;
             render_meeting_markdown_by_id(conn, id)?
         }
         "brag" => {
             let id: i64 = entity_key
                 .parse()
-                .map_err(|_| "ID brag doc pada sync state tidak valid.".to_string())?;
+                .map_err(|_| "Invalid brag doc ID in sync state.".to_string())?;
             render_brag_markdown_by_id(conn, id)?
         }
-        _ => return Err("Tipe entitas sync tidak dikenal.".to_string()),
+        _ => return Err("Unknown sync entity type.".to_string()),
     };
 
     match strategy {
@@ -341,11 +341,11 @@ pub fn resolve_conflict(
         }
         "keep_obsidian" => {
             let disk_bytes = std::fs::read(file_path)
-                .map_err(|e| format!("Gagal membaca file Obsidian: {e}"))?;
+                .map_err(|e| format!("Failed to read Obsidian file: {e}"))?;
             let disk_hash = sha256_hex(&disk_bytes);
             upsert_sync_state(conn, file_path, entity_type, entity_key, &disk_hash)?;
             Ok(())
         }
-        _ => Err("Strategi konflik tidak valid. Gunakan 'overwrite', 'conflict_copy', atau 'keep_obsidian'.".to_string()),
+        _ => Err("Invalid conflict resolution strategy. Expected 'overwrite', 'conflict_copy', or 'keep_obsidian'.".to_string()),
     }
 }

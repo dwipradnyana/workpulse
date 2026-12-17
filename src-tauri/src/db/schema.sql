@@ -134,8 +134,8 @@ CREATE TABLE IF NOT EXISTS action_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     meeting_id INTEGER NOT NULL REFERENCES meeting_notes(id) ON DELETE CASCADE,
     task TEXT NOT NULL,
-    pic TEXT NOT NULL DEFAULT 'tidak disebut',
-    deadline TEXT NOT NULL DEFAULT 'tidak disebut',
+    pic TEXT NOT NULL DEFAULT 'not mentioned',
+    deadline TEXT NOT NULL DEFAULT 'not mentioned',
     is_mine INTEGER NOT NULL DEFAULT 0,
     promoted_priority_id INTEGER NULL REFERENCES priorities(id) ON DELETE SET NULL,
     done INTEGER NOT NULL DEFAULT 0,
@@ -185,4 +185,5 @@ INSERT OR IGNORE INTO app_settings (key, value) VALUES
     ('ollama_model', 'qwen2.5:3b'),
     ('obsidian_sync_enabled', 'false'),
     ('obsidian_vault_path', ''),
-    ('obsidian_subfolder', 'WorkPulse');
+    ('obsidian_subfolder', 'WorkPulse'),
+    ('theme', 'dark');

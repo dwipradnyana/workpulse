@@ -19,7 +19,7 @@ export function FocusPill({ focus, onError }: FocusPillProps) {
     try {
       await fn();
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : "Gagal memperbarui timer fokus");
+      onError?.(err instanceof Error ? err.message : "Failed to update focus timer");
     }
   };
 
@@ -28,11 +28,11 @@ export function FocusPill({ focus, onError }: FocusPillProps) {
       <button
         type="button"
         onClick={() => void handleAction(() => startFocus(null, focus.plannedMinutes))}
-        className="flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs transition hover:bg-blue-500/20"
+        className="flex items-center gap-2 rounded-full border border-indigo-500/35 bg-indigo-500/10 px-3 py-1.5 text-xs transition hover:bg-indigo-500/20"
       >
-        <Play className="h-3.5 w-3.5 text-blue-400" />
-        <span className="text-[#D1D5DB]">Focus</span>
-        <span className="font-mono font-semibold text-blue-400">
+        <Play className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+        <span className="text-[var(--wp-text-secondary)]">Focus</span>
+        <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">
           {formatClock(focus.remainingSeconds)}
         </span>
       </button>
@@ -57,27 +57,29 @@ export function FocusPill({ focus, onError }: FocusPillProps) {
     >
       <span
         className={`h-2 w-2 rounded-full ${
-          isRunning ? "animate-pulse bg-emerald-400" : "bg-amber-400"
+          isRunning ? "animate-pulse bg-emerald-500 dark:bg-emerald-400" : "bg-amber-500 dark:bg-amber-400"
         }`}
       />
-      <span className="max-w-[140px] truncate text-[#E5E7EB]">
-        {focus.priorityTitle ?? (isRunning ? "Fokus" : reasonLabel)}
+      <span className="max-w-[140px] truncate text-[var(--wp-text)]">
+        {focus.priorityTitle ?? (isRunning ? "Focus" : reasonLabel)}
       </span>
       <span
         className={`font-mono font-semibold ${
-          isRunning ? "text-emerald-300" : "text-amber-300"
+          isRunning
+            ? "text-emerald-700 dark:text-emerald-300"
+            : "text-amber-700 dark:text-amber-300"
         }`}
       >
         {formatClock(focus.remainingSeconds)}
       </span>
 
-      <div className="ml-1 flex items-center gap-1 border-l border-[#252A34] pl-1.5">
+      <div className="ml-1 flex items-center gap-1 border-l border-[var(--wp-border)] pl-1.5">
         {isRunning ? (
           <button
             type="button"
             title="Pause"
             onClick={() => void handleAction(() => pauseFocus())}
-            className="rounded p-0.5 text-[#D1D5DB] hover:bg-[#1E222B] hover:text-white"
+            className="rounded p-0.5 text-[var(--wp-text-secondary)] hover:bg-[var(--wp-hover)] hover:text-[var(--wp-text)]"
           >
             <Pause className="h-3.5 w-3.5" />
           </button>
@@ -86,24 +88,24 @@ export function FocusPill({ focus, onError }: FocusPillProps) {
             type="button"
             title="Resume"
             onClick={() => void handleAction(() => resumeFocus())}
-            className="rounded p-0.5 text-amber-300 hover:bg-[#1E222B] hover:text-white"
+            className="rounded p-0.5 text-amber-600 hover:bg-[var(--wp-hover)] dark:text-amber-300"
           >
             <Play className="h-3.5 w-3.5" />
           </button>
         )}
         <button
           type="button"
-          title="Selesaikan sesi"
+          title="Complete session"
           onClick={() => void handleAction(() => stopFocus(true))}
-          className="rounded p-0.5 text-emerald-400 hover:bg-[#1E222B]"
+          className="rounded p-0.5 text-emerald-600 hover:bg-[var(--wp-hover)] dark:text-emerald-400"
         >
           <Check className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          title="Batalkan sesi"
+          title="Cancel session"
           onClick={() => void handleAction(() => stopFocus(false))}
-          className="rounded p-0.5 text-[#9CA3AF] hover:bg-[#1E222B] hover:text-red-400"
+          className="rounded p-0.5 text-[var(--wp-muted)] hover:bg-[var(--wp-hover)] hover:text-red-500"
         >
           <Square className="h-3 w-3" />
         </button>

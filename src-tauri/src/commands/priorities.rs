@@ -120,7 +120,7 @@ pub fn create_priority(
 ) -> Result<Priority, String> {
     let trimmed = title.trim();
     if trimmed.is_empty() {
-        return Err("Judul prioritas tidak boleh kosong.".to_string());
+        return Err("Priority title cannot be empty.".to_string());
     }
 
     let conn = state
@@ -135,7 +135,7 @@ pub fn create_priority(
     let count = active_priority_count(&conn, &effective_date)?;
     if count >= MAX_DAILY_PRIORITIES {
         return Err(
-            "Maksimal 3 prioritas aktif per hari. Selesaikan atau park salah satu terlebih dahulu."
+            "Maximum 3 active priorities per day. Complete or park one first."
                 .to_string(),
         );
     }
@@ -181,7 +181,7 @@ pub fn update_priority(
 ) -> Result<(), String> {
     let trimmed = title.trim();
     if trimmed.is_empty() {
-        return Err("Judul prioritas tidak boleh kosong.".to_string());
+        return Err("Priority title cannot be empty.".to_string());
     }
 
     let conn = state
@@ -262,7 +262,7 @@ pub fn promote_priority(
     let count = active_priority_count(&conn, &effective_date)?;
     if count >= MAX_DAILY_PRIORITIES {
         return Err(
-            "Today sudah punya 3 prioritas aktif. Selesaikan atau park salah satu dulu."
+            "Today already has 3 active priorities. Complete or park one first."
                 .to_string(),
         );
     }

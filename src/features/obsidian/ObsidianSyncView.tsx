@@ -69,7 +69,7 @@ export function ObsidianSyncView({
         setVaultPath(picked);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memilih folder Vault");
+      setError(err instanceof Error ? err.message : "Failed to select Vault folder");
     }
   };
 
@@ -84,9 +84,9 @@ export function ObsidianSyncView({
         obsidianSyncEnabled: autoSync,
       });
       onSettingsUpdated(updated);
-      setStatusMsg("Konfigurasi Obsidian Sync tersimpan.");
+      setStatusMsg("Obsidian Sync configuration saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan konfigurasi Obsidian");
+      setError(err instanceof Error ? err.message : "Failed to save Obsidian configuration");
     }
   };
 
@@ -95,7 +95,6 @@ export function ObsidianSyncView({
     setError(null);
     setStatusMsg(null);
     try {
-      // Ensure latest vault config is persisted before running sync.
       const updated = await updateSettings({
         obsidianVaultPath: vaultPath,
         obsidianSubfolder: subfolder || "WorkPulse",
@@ -113,11 +112,11 @@ export function ObsidianSyncView({
         setError(report.errors.join(" | "));
       } else {
         setStatusMsg(
-          `Sync selesai: ${report.written} file ditulis, ${report.skippedUnchanged} tidak berubah, ${report.conflicts.length} konflik.`
+          `Sync complete: ${report.written} written, ${report.skippedUnchanged} unchanged, ${report.conflicts.length} conflicts.`
         );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sinkronisasi Obsidian gagal");
+      setError(err instanceof Error ? err.message : "Obsidian sync failed");
     } finally {
       setBusy(false);
     }
@@ -137,82 +136,87 @@ export function ObsidianSyncView({
       });
       setConflicts((prev) => prev.filter((c) => c.filePath !== conflict.filePath));
       await refreshState();
-      setStatusMsg(`Konflik '${conflict.filePath}' diselesaikan (${strategy}).`);
+      setStatusMsg(`Conflict '${conflict.filePath}' resolved (${strategy}).`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyelesaikan konflik");
+      setError(err instanceof Error ? err.message : "Failed to resolve conflict");
     }
   };
 
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-base font-semibold text-[#F1F5F9]">
+        <h2 className="text-base font-semibold text-[var(--wp-text)]">
           Obsidian Vault Sync (Dedicated Folder Mirror)
         </h2>
-        <p className="mt-0.5 text-xs text-[#94A3B8]">
-          One-way Markdown mirror ke{" "}
-          <code className="text-[#CBD5E1]">&lt;Vault&gt;/{subfolder || "WorkPulse"}/</code>{" "}
-          (`Daily/`, `Meetings/`, `Brag/`) dengan proteksi SHA-256 agar edit manual di Obsidian
-          tidak tertimpa diam-diam.
+        <p className="mt-0.5 text-xs text-[var(--wp-muted)]">
+          One-way Markdown mirror to{" "}
+          <code className="text-[var(--wp-text-secondary)]">
+            &lt;Vault&gt;/{subfolder || "WorkPulse"}/
+          </code>{" "}
+          (<code>Daily/</code>, <code>Meetings/</code>, <code>Brag/</code>) with SHA-256 protection
+          so manual edits in Obsidian are never silently overwritten.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+        <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
       {statusMsg && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-300">
+        <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
           {statusMsg}
         </div>
       )}
 
-      {/* Config Card */}
-      <section className="rounded-xl border border-[#262E40] bg-[#141824] p-5">
+      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
         <form onSubmit={(e) => void handleSaveConfig(e)} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-12">
             <div className="sm:col-span-8">
-              <label className="block text-xs text-[#94A3B8]">Lokasi Obsidian Vault</label>
+              <label className="block text-xs text-[var(--wp-muted)]">
+                Obsidian Vault Location
+              </label>
               <div className="mt-1 flex gap-2">
                 <input
                   type="text"
                   value={vaultPath}
                   onChange={(e) => setVaultPath(e.target.value)}
-                  placeholder="C:\Users\Kamu\Documents\MyVault"
-                  className="flex-1 rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 font-mono text-xs text-[#F1F5F9] focus:border-indigo-500 focus:outline-none"
+                  placeholder="C:\Users\You\Documents\MyVault"
+                  className="flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)] focus:border-indigo-500 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => void handlePickVault()}
-                  className="flex items-center gap-1.5 rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#E2E8F0] hover:bg-[#1B2130]"
+                  className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
                 >
-                  <FolderOpen className="h-3.5 w-3.5 text-indigo-400" />
-                  Pilih Folder
+                  <FolderOpen className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+                  Browse Folder
                 </button>
               </div>
             </div>
 
             <div className="sm:col-span-4">
-              <label className="block text-xs text-[#94A3B8]">Nama Subfolder Terkelola</label>
+              <label className="block text-xs text-[var(--wp-muted)]">
+                Managed Subfolder Name
+              </label>
               <input
                 type="text"
                 value={subfolder}
                 onChange={(e) => setSubfolder(e.target.value)}
                 placeholder="WorkPulse"
-                className="mt-1 w-full rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 font-mono text-xs text-[#F1F5F9] focus:border-indigo-500 focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)] focus:border-indigo-500 focus:outline-none"
               />
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-[#CBD5E1]">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--wp-text-secondary)]">
             <input
               type="checkbox"
               checked={autoSync}
               onChange={(e) => setAutoSync(e.target.checked)}
               className="accent-indigo-500"
             />
-            <span>Otomatis sinkronkan catatan harian saat menyelesaikan Shutdown Ritual</span>
+            <span>Automatically sync daily note when completing Shutdown Ritual</span>
           </label>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -220,22 +224,22 @@ export function ObsidianSyncView({
               type="submit"
               className="rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400"
             >
-              Simpan Pengaturan
+              Save Settings
             </button>
             <button
               type="button"
               disabled={busy || !vaultPath.trim()}
               onClick={() => void runSync("today")}
-              className="flex items-center gap-1.5 rounded-lg border border-[#262E40] bg-[#0F1219] px-3 py-1.5 text-xs text-[#E2E8F0] hover:bg-[#1B2130] disabled:opacity-40"
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)] disabled:opacity-40"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-              Sync Hari Ini
+              Sync Today
             </button>
             <button
               type="button"
               disabled={busy || !vaultPath.trim()}
               onClick={() => void runSync("all")}
-              className="flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25 disabled:opacity-40"
+              className="flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-500/25 disabled:opacity-40 dark:text-indigo-300"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
               Sync All Now
@@ -244,27 +248,28 @@ export function ObsidianSyncView({
         </form>
       </section>
 
-      {/* Conflicts */}
       {conflicts.length > 0 && (
         <section className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
-            <AlertTriangle className="h-4 w-4 text-amber-400" />
-            Terdeteksi Edit Manual di Obsidian ({conflicts.length} file)
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
+            <AlertTriangle className="h-4 w-4 text-amber-500 dark:text-amber-400" />
+            Manual Obsidian Edits Detected ({conflicts.length} files)
           </div>
-          <p className="mt-1 text-xs text-amber-100/90">
-            File berikut memiliki isi berbeda dari hash sync terakhir. Pilih tindakan agar tidak
-            kehilangan catatan manual:
+          <p className="mt-1 text-xs text-amber-900/90 dark:text-amber-100/90">
+            The files below differ from the last synced hash. Choose how to resolve each without
+            losing manual notes:
           </p>
 
           <div className="mt-3 space-y-2">
             {conflicts.map((c) => (
               <div
                 key={c.filePath}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#262E40] bg-[#141824] p-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] p-3 text-xs"
               >
                 <div className="min-w-0">
-                  <div className="truncate font-mono text-[11px] text-[#F1F5F9]">{c.filePath}</div>
-                  <div className="text-[10px] text-[#94A3B8]">
+                  <div className="truncate font-mono text-[11px] text-[var(--wp-text)]">
+                    {c.filePath}
+                  </div>
+                  <div className="text-[10px] text-[var(--wp-muted)]">
                     {c.entityType} · {c.entityKey}
                   </div>
                 </div>
@@ -272,23 +277,23 @@ export function ObsidianSyncView({
                   <button
                     type="button"
                     onClick={() => void handleResolveConflict(c, "conflict_copy")}
-                    className="rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1 text-[11px] text-indigo-300 hover:bg-indigo-500/25"
+                    className="rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1 text-[11px] text-indigo-600 hover:bg-indigo-500/25 dark:text-indigo-300"
                   >
-                    Simpan .workpulse-copy.md
+                    Save .workpulse-copy.md
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleResolveConflict(c, "keep_obsidian")}
-                    className="rounded border border-[#262E40] bg-[#0F1219] px-2.5 py-1 text-[11px] text-[#CBD5E1]"
+                    className="rounded border border-[var(--wp-border)] bg-[var(--wp-surface)] px-2.5 py-1 text-[11px] text-[var(--wp-text-secondary)]"
                   >
-                    Pertahankan Edit Obsidian
+                    Keep Obsidian Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleResolveConflict(c, "overwrite")}
-                    className="rounded border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-300"
+                    className="rounded border border-red-500/35 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-700 dark:text-red-300"
                   >
-                    Timpa dari SQLite
+                    Overwrite from SQLite
                   </button>
                 </div>
               </div>
@@ -297,39 +302,37 @@ export function ObsidianSyncView({
         </section>
       )}
 
-      {/* Sync Summary & Tracked Files */}
-      <section className="rounded-xl border border-[#262E40] bg-[#141824] p-4">
+      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
-            <span>Riwayat File Tersinkron (SHA-256 Guard)</span>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--wp-muted)]">
+            <ShieldCheck className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
+            <span>Synced Files Log (SHA-256 Guard)</span>
           </div>
           {lastReport && (
-            <span className="font-mono text-[11px] text-emerald-400">
-              Terakhir: {lastReport.written} ditulis · {lastReport.skippedUnchanged} unchanged
+            <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+              Last run: {lastReport.written} written · {lastReport.skippedUnchanged} unchanged
             </span>
           )}
         </div>
 
         {syncState.length === 0 ? (
-          <p className="mt-3 text-xs text-[#64748B]">
-            Belum ada file yang disinkronkan. Pilih folder Vault lalu klik &ldquo;Sync All
-            Now&rdquo;.
+          <p className="mt-3 text-xs text-[var(--wp-subtle)]">
+            No files synced yet. Select your Vault folder and click &ldquo;Sync All Now&rdquo;.
           </p>
         ) : (
-          <div className="mt-3 divide-y divide-[#262E40]">
+          <div className="mt-3 divide-y divide-[var(--wp-border)]">
             {syncState.map((row) => (
               <div
                 key={row.filePath}
                 className="flex items-center justify-between gap-3 py-2 text-xs"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                  <span className="truncate font-mono text-[11px] text-[#E2E8F0]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
+                  <span className="truncate font-mono text-[11px] text-[var(--wp-text)]">
                     {row.filePath}
                   </span>
                 </div>
-                <span className="shrink-0 font-mono text-[10px] text-[#64748B]">
+                <span className="shrink-0 font-mono text-[10px] text-[var(--wp-subtle)]">
                   {row.entityType} · {row.syncedAt}
                 </span>
               </div>

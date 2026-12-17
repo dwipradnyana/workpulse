@@ -66,7 +66,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
       const coData = await getMorningCarryover();
       setCarryOver(coData);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat data Today");
+      setError(err instanceof Error ? err.message : "Failed to load Today view");
     }
   }, [onWorkdayDateChange, tagFilter]);
 
@@ -89,7 +89,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
       await createPriority(newPriorityTitle, workdayDate || undefined);
       setNewPriorityTitle("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menambah prioritas");
+      setError(err instanceof Error ? err.message : "Failed to add priority");
     }
   };
 
@@ -100,7 +100,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
       await updatePriority(id, editingPriorityTitle);
       setEditingPriorityId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengubah prioritas");
+      setError(err instanceof Error ? err.message : "Failed to update priority");
     }
   };
 
@@ -116,7 +116,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
       });
       setNewLogContent("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menambah log");
+      setError(err instanceof Error ? err.message : "Failed to add log");
     }
   };
 
@@ -131,7 +131,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
       });
       setEditingLogId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengubah log");
+      setError(err instanceof Error ? err.message : "Failed to update log");
     }
   };
 
@@ -140,7 +140,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
     try {
       await promotePriority(id, workdayDate || undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mempromosikan prioritas");
+      setError(err instanceof Error ? err.message : "Failed to promote priority");
     }
   };
 
@@ -149,9 +149,13 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
   return (
     <div className="space-y-4">
       {error && (
-        <div className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
+        <div className="flex items-center justify-between rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200">
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="text-amber-300 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="text-amber-700 hover:opacity-80 dark:text-amber-300"
+          >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -167,22 +171,22 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
       )}
 
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left Column (40%): Top 3 Priorities + Parking Lot */}
+        {/* Left Column: Top 3 Priorities + Parking Lot */}
         <div className="space-y-4 lg:col-span-5">
-          <section className="rounded-xl border border-[#262E40] bg-[#141824] p-4">
+          <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#E5E7EB]">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--wp-text)]">
                 Top 3 Priorities
               </h2>
-              <span className="font-mono text-[11px] text-[#9CA3AF]">
-                {doneCount}/{todayPriorities.length} selesai
+              <span className="font-mono text-[11px] text-[var(--wp-muted)]">
+                {doneCount}/{todayPriorities.length} done
               </span>
             </div>
 
             <div className="mt-3 space-y-2">
               {todayPriorities.length === 0 && (
-                <p className="rounded-lg border border-dashed border-[#252A34] p-3 text-center text-xs text-[#6B7280]">
-                  Belum ada prioritas hari ini. Tentukan 1–3 target utama di bawah.
+                <p className="rounded-lg border border-dashed border-[var(--wp-border)] p-3 text-center text-xs text-[var(--wp-subtle)]">
+                  No priorities for today yet. Set 1–3 main targets below.
                 </p>
               )}
 
@@ -192,16 +196,16 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                 return (
                   <div
                     key={item.id}
-                    className="group flex items-start gap-2.5 rounded-lg border border-[#252A34] bg-[#0F1115] p-2.5"
+                    className="group flex items-start gap-2.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-2.5"
                   >
                     <button
                       type="button"
                       onClick={() => void togglePriority(item.id)}
-                      aria-label={isDone ? "Tandai belum selesai" : "Tandai selesai"}
+                      aria-label={isDone ? "Mark as incomplete" : "Mark as done"}
                       className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
                         isDone
-                          ? "border-emerald-500 bg-emerald-500 text-[#0F1115]"
-                          : "border-[#4B5563] hover:border-blue-400"
+                          ? "border-emerald-500 bg-emerald-500 text-white"
+                          : "border-[var(--wp-border-strong)] hover:border-indigo-400"
                       }`}
                     >
                       {isDone && <Check className="h-3 w-3 stroke-[3]" />}
@@ -219,12 +223,12 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                               if (e.key === "Escape") setEditingPriorityId(null);
                             }}
                             autoFocus
-                            className="w-full rounded border border-blue-500/50 bg-[#171A21] px-2 py-0.5 text-xs text-[#F3F4F6] focus:outline-none"
+                            className="w-full rounded border border-indigo-500/50 bg-[var(--wp-card)] px-2 py-0.5 text-xs text-[var(--wp-text)] focus:outline-none"
                           />
                           <button
                             type="button"
                             onClick={() => void handleSavePriorityEdit(item.id)}
-                            className="text-emerald-400 hover:text-emerald-300"
+                            className="text-emerald-500 hover:text-emerald-400"
                           >
                             <Check className="h-3.5 w-3.5" />
                           </button>
@@ -232,7 +236,9 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                       ) : (
                         <span
                           className={`block text-xs leading-relaxed ${
-                            isDone ? "text-[#6B7280] line-through" : "text-[#F3F4F6]"
+                            isDone
+                              ? "text-[var(--wp-subtle)] line-through"
+                              : "text-[var(--wp-text)]"
                           }`}
                         >
                           {item.title}
@@ -245,9 +251,9 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                         {!isDone && (
                           <button
                             type="button"
-                            title="Mulai sesi fokus untuk prioritas ini"
+                            title="Start focus session for this priority"
                             onClick={() => void startFocus(item.id)}
-                            className="rounded p-1 text-blue-400 hover:bg-[#171A21] hover:text-blue-300"
+                            className="rounded p-1 text-indigo-500 hover:bg-[var(--wp-hover)] dark:text-indigo-400"
                           >
                             <Play className="h-3.5 w-3.5" />
                           </button>
@@ -259,23 +265,23 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                             setEditingPriorityId(item.id);
                             setEditingPriorityTitle(item.title);
                           }}
-                          className="rounded p-1 text-[#9CA3AF] hover:bg-[#171A21] hover:text-[#F3F4F6]"
+                          className="rounded p-1 text-[var(--wp-muted)] hover:bg-[var(--wp-hover)] hover:text-[var(--wp-text)]"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
-                          title="Park untuk besok"
+                          title="Park for tomorrow"
                           onClick={() => void parkPriority(item.id)}
-                          className="rounded p-1 text-[#9CA3AF] hover:bg-[#171A21] hover:text-amber-300"
+                          className="rounded p-1 text-[var(--wp-muted)] hover:bg-[var(--wp-hover)] hover:text-amber-500"
                         >
                           <Archive className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
-                          title="Hapus"
+                          title="Delete"
                           onClick={() => void deletePriority(item.id)}
-                          className="rounded p-1 text-[#9CA3AF] hover:bg-[#171A21] hover:text-red-400"
+                          className="rounded p-1 text-[var(--wp-muted)] hover:bg-[var(--wp-hover)] hover:text-red-500"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -292,8 +298,8 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                   type="text"
                   value={newPriorityTitle}
                   onChange={(e) => setNewPriorityTitle(e.target.value)}
-                  placeholder="Tambah prioritas hari ini..."
-                  className="flex-1 rounded-lg border border-[#252A34] bg-[#0F1115] px-3 py-1.5 text-xs text-[#F3F4F6] placeholder-[#6B7280] focus:border-blue-500 focus:outline-none"
+                  placeholder="Add a priority for today..."
+                  className="flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:border-indigo-500 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -307,28 +313,28 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
           </section>
 
           {/* Parking Lot */}
-          <section className="rounded-xl border border-[#252A34] bg-[#171A21]/70 p-4">
+          <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--wp-muted)]">
                 Parking Lot
               </h3>
-              <span className="font-mono text-[11px] text-[#6B7280]">
-                {parkedPriorities.length} item
+              <span className="font-mono text-[11px] text-[var(--wp-subtle)]">
+                {parkedPriorities.length} items
               </span>
             </div>
 
             {parkedPriorities.length === 0 ? (
-              <p className="mt-2.5 text-xs text-[#6B7280]">
-                Tugas yang di-park akan muncul di sini agar siap dipromosikan nanti.
+              <p className="mt-2.5 text-xs text-[var(--wp-subtle)]">
+                Parked tasks appear here so you can promote them when ready.
               </p>
             ) : (
               <div className="mt-2.5 space-y-1.5">
                 {parkedPriorities.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#252A34] bg-[#0F1115]/70 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-2 text-xs"
                   >
-                    <span className="truncate text-[#D1D5DB]">{item.title}</span>
+                    <span className="truncate text-[var(--wp-text-secondary)]">{item.title}</span>
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
@@ -336,10 +342,10 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                         onClick={() => void handlePromote(item.id)}
                         title={
                           todayPriorities.length >= 3
-                            ? "Today sudah penuh (maks 3)"
-                            : "Promote ke Today"
+                            ? "Today is full (max 3)"
+                            : "Promote to Today"
                         }
-                        className="flex items-center gap-1 rounded border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-300 transition hover:bg-blue-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex items-center gap-1 rounded border border-indigo-500/35 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-600 transition hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-40 dark:text-indigo-300"
                       >
                         <ArrowUpRight className="h-3 w-3" />
                         Promote
@@ -347,8 +353,8 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                       <button
                         type="button"
                         onClick={() => void deletePriority(item.id)}
-                        className="rounded p-1 text-[#6B7280] hover:text-red-400"
-                        title="Hapus"
+                        className="rounded p-1 text-[var(--wp-subtle)] hover:text-red-500"
+                        title="Delete"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -360,10 +366,10 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
           </section>
         </div>
 
-        {/* Right Column (60%): Today's Work Log */}
-        <section className="flex flex-col rounded-xl border border-[#262E40] bg-[#141824] p-4 lg:col-span-7">
+        {/* Right Column: Today's Work Log */}
+        <section className="flex flex-col rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#E5E7EB]">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--wp-text)]">
               Today&apos;s Work Log
             </h2>
             <div className="flex flex-wrap items-center gap-1">
@@ -376,8 +382,8 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                     onClick={() => setTagFilter(tag)}
                     className={`rounded-full border px-2.5 py-0.5 text-[11px] transition ${
                       active
-                        ? "border-blue-500/50 bg-blue-500/20 font-medium text-blue-300"
-                        : "border-[#252A34] bg-[#0F1115] text-[#9CA3AF] hover:text-[#F3F4F6]"
+                        ? "border-indigo-500/50 bg-indigo-500/15 font-medium text-indigo-600 dark:text-indigo-300"
+                        : "border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
                     }`}
                   >
                     {tag === "all" ? "All" : tag}
@@ -387,15 +393,14 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
             </div>
           </div>
 
-          {/* Inline capture */}
           <form onSubmit={(e) => void handleAddLog(e)} className="mt-3 space-y-2">
             <div className="flex gap-2">
               <input
                 type="text"
                 value={newLogContent}
                 onChange={(e) => setNewLogContent(e.target.value)}
-                placeholder="Catat progres, keputusan, atau blocker... (pakai #win #task #blocker)"
-                className="flex-1 rounded-lg border border-[#252A34] bg-[#0F1115] px-3 py-2 text-xs text-[#F3F4F6] placeholder-[#6B7280] focus:border-blue-500 focus:outline-none"
+                placeholder="Log what you just finished, a #blocker, or a #win..."
+                className="flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-2 text-xs text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:border-indigo-500 focus:outline-none"
               />
               <button
                 type="submit"
@@ -404,17 +409,17 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                 Add Log
               </button>
             </div>
-            <div className="flex items-center justify-between gap-2 text-[11px] text-[#9CA3AF]">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--wp-muted)]">
               <div className="flex items-center gap-1.5">
-                <span>Link ke priority:</span>
+                <span>Link to priority:</span>
                 <select
                   value={newLogPriorityId}
                   onChange={(e) =>
                     setNewLogPriorityId(e.target.value === "" ? "" : Number(e.target.value))
                   }
-                  className="max-w-[240px] truncate rounded border border-[#252A34] bg-[#0F1115] px-2 py-0.5 text-[11px] text-[#E5E7EB] focus:outline-none"
+                  className="max-w-[240px] truncate rounded border border-[var(--wp-border)] bg-[var(--wp-surface)] px-2 py-0.5 text-[11px] text-[var(--wp-text-secondary)] focus:outline-none"
                 >
-                  <option value="">Tidak dikaitkan</option>
+                  <option value="">Unlinked</option>
                   {todayPriorities.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.title}
@@ -422,22 +427,21 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                   ))}
                 </select>
               </div>
-              <span className="font-mono text-[#6B7280]">{logs.length} catatan</span>
+              <span className="font-mono text-[var(--wp-subtle)]">{logs.length} entries</span>
             </div>
           </form>
 
-          {/* Timeline List */}
-          <div className="mt-4 divide-y divide-[#252A34] border-t border-[#252A34]">
+          <div className="mt-4 divide-y divide-[var(--wp-border)] border-t border-[var(--wp-border)]">
             {logs.length === 0 ? (
-              <p className="py-8 text-center text-xs text-[#6B7280]">
-                Belum ada catatan {tagFilter !== "all" ? `untuk filter ${tagFilter}` : "hari ini"}.
+              <p className="py-8 text-center text-xs text-[var(--wp-subtle)]">
+                No entries {tagFilter !== "all" ? `for filter ${tagFilter}` : "recorded today"}.
               </p>
             ) : (
               logs.map((log) => {
                 const isEditing = editingLogId === log.id;
                 return (
                   <div key={log.id} className="group flex items-start gap-3 py-3">
-                    <span className="mt-0.5 shrink-0 font-mono text-[11px] text-[#6B7280]">
+                    <span className="mt-0.5 shrink-0 font-mono text-[11px] text-[var(--wp-subtle)]">
                       {formatLogTime(log.createdAt)}
                     </span>
 
@@ -453,19 +457,21 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                               if (e.key === "Escape") setEditingLogId(null);
                             }}
                             autoFocus
-                            className="w-full rounded border border-blue-500/50 bg-[#0F1115] px-2.5 py-1 text-xs text-[#F3F4F6] focus:outline-none"
+                            className="w-full rounded border border-indigo-500/50 bg-[var(--wp-surface)] px-2.5 py-1 text-xs text-[var(--wp-text)] focus:outline-none"
                           />
                           <button
                             type="button"
                             onClick={() => void handleSaveLogEdit(log)}
-                            className="text-emerald-400 hover:text-emerald-300"
+                            className="text-emerald-500 hover:text-emerald-400"
                           >
                             <Check className="h-4 w-4" />
                           </button>
                         </div>
                       ) : (
                         <>
-                          <p className="text-xs leading-relaxed text-[#E5E7EB]">{log.content}</p>
+                          <p className="text-xs leading-relaxed text-[var(--wp-text)]">
+                            {log.content}
+                          </p>
                           {(log.tags.length > 0 || log.priorityTitle) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {log.tags.map((tag) => (
@@ -477,7 +483,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                                 </span>
                               ))}
                               {log.priorityTitle && (
-                                <span className="rounded border border-[#252A34] bg-[#0F1115] px-2 py-0.5 text-[10px] text-[#9CA3AF]">
+                                <span className="rounded border border-[var(--wp-border)] bg-[var(--wp-surface)] px-2 py-0.5 text-[10px] text-[var(--wp-muted)]">
                                   ↳ {log.priorityTitle}
                                 </span>
                               )}
@@ -495,7 +501,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                             setEditingLogId(log.id);
                             setEditingLogContent(log.content);
                           }}
-                          className="rounded p-1 text-[#9CA3AF] hover:bg-[#0F1115] hover:text-[#F3F4F6]"
+                          className="rounded p-1 text-[var(--wp-muted)] hover:bg-[var(--wp-hover)] hover:text-[var(--wp-text)]"
                           title="Edit"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
@@ -503,8 +509,8 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                         <button
                           type="button"
                           onClick={() => void deleteLog(log.id)}
-                          className="rounded p-1 text-[#9CA3AF] hover:bg-[#0F1115] hover:text-red-400"
-                          title="Hapus"
+                          className="rounded p-1 text-[var(--wp-muted)] hover:bg-[var(--wp-hover)] hover:text-red-500"
+                          title="Delete"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

@@ -97,7 +97,7 @@ pub async fn generate_standup(
 ) -> Result<GeneratedStandupResult, String> {
     let trimmed_input = raw_input.trim();
     if trimmed_input.is_empty() {
-        return Err("Tidak ada catatan kerja yang dipilih untuk dirangkum.".to_string());
+        return Err("No work logs selected to summarize.".to_string());
     }
 
     let cfg = {
@@ -130,7 +130,7 @@ pub async fn extract_meeting_notes(
 ) -> Result<ExtractedMeetingResponse, String> {
     let trimmed_raw = raw_text.trim();
     if trimmed_raw.is_empty() {
-        return Err("Catatan rapat tidak boleh kosong.".to_string());
+        return Err("Meeting notes cannot be empty.".to_string());
     }
 
     let cfg = {
@@ -170,7 +170,7 @@ pub async fn polish_message(
 ) -> Result<PolishedMessageResult, String> {
     let trimmed = draft.trim();
     if trimmed.is_empty() {
-        return Err("Draf pesan tidak boleh kosong.".to_string());
+        return Err("Message draft cannot be empty.".to_string());
     }
 
     let cfg = {
@@ -209,13 +209,13 @@ pub async fn test_ai_connection(
             "groq" => {
                 let model = get_setting(&conn, "groq_model", "llama-3.3-70b-versatile");
                 let key = ai::load_secret("groq_api_key")?
-                    .ok_or_else(|| "API key Groq belum tersimpan.".to_string())?;
+                    .ok_or_else(|| "Groq API key is not saved yet.".to_string())?;
                 (provider, model, String::new(), Some(key))
             }
             "gemini" => {
                 let model = get_setting(&conn, "gemini_model", "gemini-2.5-flash");
                 let key = ai::load_secret("gemini_api_key")?
-                    .ok_or_else(|| "API key Gemini belum tersimpan.".to_string())?;
+                    .ok_or_else(|| "Gemini API key is not saved yet.".to_string())?;
                 (provider, model, String::new(), Some(key))
             }
             "ollama" => {
@@ -223,7 +223,7 @@ pub async fn test_ai_connection(
                 let url = get_setting(&conn, "ollama_url", "http://localhost:11434");
                 (provider, model, url, None)
             }
-            _ => return Err("Pilih provider AI (Groq, Gemini, atau Ollama) terlebih dahulu.".to_string()),
+            _ => return Err("Select an AI provider (Groq, Gemini, or Ollama) first.".to_string()),
         }
     };
 
@@ -231,7 +231,7 @@ pub async fn test_ai_connection(
         "groq" => ai::groq::test_connection(api_key.as_deref().unwrap_or(""), &model).await,
         "gemini" => ai::gemini::test_connection(api_key.as_deref().unwrap_or(""), &model).await,
         "ollama" => ai::ollama::test_connection(&ollama_url, &model).await,
-        _ => Err("Provider AI tidak dikenal.".to_string()),
+        _ => Err("Unknown AI provider.".to_string()),
     }
 }
 
@@ -250,7 +250,7 @@ pub fn save_meeting_note(
 ) -> Result<MeetingNoteRecord, String> {
     let trimmed_title = title.trim();
     if trimmed_title.is_empty() {
-        return Err("Judul rapat tidak boleh kosong.".to_string());
+        return Err("Meeting title cannot be empty.".to_string());
     }
 
     let decisions_json = serde_json::to_string(&decisions)
@@ -314,12 +314,12 @@ pub fn save_meeting_note(
             continue;
         }
         let pic = if item.pic.trim().is_empty() {
-            "tidak disebut"
+            "not mentioned"
         } else {
             item.pic.trim()
         };
         let deadline = if item.deadline.trim().is_empty() {
-            "tidak disebut"
+            "not mentioned"
         } else {
             item.deadline.trim()
         };
@@ -500,7 +500,7 @@ pub fn promote_action_item(
 
     if active_count >= 3 {
         return Err(
-            "Today sudah punya 3 prioritas aktif. Selesaikan atau park salah satu terlebih dahulu."
+            "Today already has 3 active priorities. Complete or park one first."
                 .to_string(),
         );
     }
@@ -511,7 +511,7 @@ pub fn promote_action_item(
             params![action_item_id],
             |row| row.get(0),
         )
-        .map_err(|e| format!("Action item tidak ditemukan: {e}"))?;
+        .map_err(|e| format!("Action item not found: {e}"))?;
 
     conn.execute(
         "INSERT INTO priorities (title, status, target_date, sort_order)
@@ -573,7 +573,7 @@ pub fn save_standup_brag(
     let trimmed_title = title.trim();
     let trimmed_content = content_md.trim();
     if trimmed_title.is_empty() || trimmed_content.is_empty() {
-        return Err("Judul dan isi ringkasan tidak boleh kosong.".to_string());
+        return Err("Title and summary content cannot be empty.".to_string());
     }
     let normalized_kind = if kind == "brag" { "brag" } else { "standup" };
     let ids_json = serde_json::to_string(&source_log_ids)

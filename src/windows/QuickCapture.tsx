@@ -23,7 +23,7 @@ export function QuickCapture() {
       const payload = await listPriorities();
       setPriorities(payload.today.filter((p) => p.status === "todo"));
     } catch {
-      // Ignore in overlay; user can still log without linking priority.
+      // Ignore in overlay; user can still log without linking a priority.
     }
   }, []);
 
@@ -65,7 +65,11 @@ export function QuickCapture() {
   }, [activeHashPrefix]);
 
   const applyTagSuggestion = (tag: string) => {
-    setText((prev) => prev.replace(/(?:^|\s)#[a-zA-Z0-9_-]*$/, (m) => (m.startsWith(" ") ? ` ${tag} ` : `${tag} `)));
+    setText((prev) =>
+      prev.replace(/(?:^|\s)#[a-zA-Z0-9_-]*$/, (m) =>
+        m.startsWith(" ") ? ` ${tag} ` : `${tag} `
+      )
+    );
     inputRef.current?.focus();
   };
 
@@ -93,7 +97,7 @@ export function QuickCapture() {
       setSelectedPriorityId("");
       await hideQuickCapture();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan log");
+      setError(err instanceof Error ? err.message : "Failed to save log");
     } finally {
       setSaving(false);
     }
@@ -128,10 +132,10 @@ export function QuickCapture() {
     <div className="h-screen w-screen bg-transparent p-1.5">
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="flex h-full flex-col justify-between rounded-xl border border-[#3B4666] bg-[#141824]/95 px-4 py-3 shadow-2xl backdrop-blur-md"
+        className="flex h-full flex-col justify-between rounded-xl border border-[var(--wp-border-strong)] bg-[var(--wp-card)]/95 px-4 py-3 shadow-2xl backdrop-blur-md"
       >
-        <div className="flex items-center gap-3 border-b border-[#262E40] pb-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400">
+        <div className="flex items-center gap-3 border-b border-[var(--wp-border)] pb-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">
             <Zap className="h-4 w-4" />
           </div>
           <input
@@ -140,8 +144,8 @@ export function QuickCapture() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Catat progres cepat... (ketik #win, #task, #blocker)"
-            className="flex-1 bg-transparent text-sm text-[#F1F5F9] placeholder-[#64748B] focus:outline-none"
+            placeholder="Quick log what you just finished... (type #win, #task, #blocker)"
+            className="flex-1 bg-transparent text-sm text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:outline-none"
           />
           <button
             type="submit"
@@ -152,18 +156,17 @@ export function QuickCapture() {
           </button>
         </div>
 
-        {/* Bottom bar: Priority link + tag suggestions / quick chips */}
         <div className="flex items-center justify-between gap-2 pt-2 text-[11px]">
           <div className="flex items-center gap-1.5">
-            <span className="text-[#9CA3AF]">Priority:</span>
+            <span className="text-[var(--wp-muted)]">Priority:</span>
             <select
               value={selectedPriorityId}
               onChange={(e) =>
                 setSelectedPriorityId(e.target.value === "" ? "" : Number(e.target.value))
               }
-              className="max-w-[200px] truncate rounded border border-[#2A303C] bg-[#0F1115] px-2 py-1 text-[11px] text-[#E5E7EB] focus:border-blue-500 focus:outline-none"
+              className="max-w-[200px] truncate rounded border border-[var(--wp-border-strong)] bg-[var(--wp-surface)] px-2 py-1 text-[11px] text-[var(--wp-text-secondary)] focus:border-indigo-500 focus:outline-none"
             >
-              <option value="">Tidak dikaitkan</option>
+              <option value="">Unlinked</option>
               {priorities.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.title}
@@ -173,17 +176,17 @@ export function QuickCapture() {
           </div>
 
           {error ? (
-            <span className="text-red-400">{error}</span>
+            <span className="text-red-500 dark:text-red-400">{error}</span>
           ) : tagSuggestions.length > 0 ? (
             <div className="flex items-center gap-1">
-              <span className="text-[#9CA3AF]">Tab:</span>
+              <span className="text-[var(--wp-muted)]">Tab:</span>
               {tagSuggestions.map((tag, idx) => (
                 <button
                   key={tag}
                   type="button"
                   onClick={() => applyTagSuggestion(tag)}
                   className={`rounded-full border px-2 py-0.5 font-mono transition ${getTagClass(tag)} ${
-                    idx === activeTagIdx ? "ring-1 ring-blue-400" : "opacity-75"
+                    idx === activeTagIdx ? "ring-1 ring-indigo-400" : "opacity-75"
                   }`}
                 >
                   {tag}
@@ -197,7 +200,7 @@ export function QuickCapture() {
                   key={tag}
                   type="button"
                   onClick={() => togglePresetChip(tag)}
-                  className={`rounded-full border px-2 py-0.5 font-mono transition hover:opacity-100 ${getTagClass(tag)} opacity-80`}
+                  className={`rounded-full border px-2 py-0.5 font-mono transition hover:opacity-100 ${getTagClass(tag)} opacity-85`}
                 >
                   {tag}
                 </button>

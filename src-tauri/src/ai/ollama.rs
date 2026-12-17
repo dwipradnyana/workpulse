@@ -36,7 +36,7 @@ fn build_client() -> Result<Client, String> {
     Client::builder()
         .timeout(Duration::from_secs(60))
         .build()
-        .map_err(|e| format!("Gagal menginisialisasi HTTP client: {e}"))
+        .map_err(|e| format!("Failed to initialize HTTP client: {e}"))
 }
 
 pub async fn complete(
@@ -73,7 +73,7 @@ pub async fn complete(
         .await
         .map_err(|e| {
             format!(
-                "Gagal terhubung ke Ollama di {trimmed_base}. Pastikan Ollama berjalan ({e})."
+                "Failed to connect to Ollama at {trimmed_base}. Make sure Ollama is running ({e})."
             )
         })?;
 
@@ -81,10 +81,10 @@ pub async fn complete(
     let body_text = resp
         .text()
         .await
-        .map_err(|e| format!("Gagal membaca respons Ollama: {e}"))?;
+        .map_err(|e| format!("Failed to read Ollama response: {e}"))?;
 
     let parsed: OllamaChatResponse = serde_json::from_str(&body_text)
-        .map_err(|e| format!("Format respons Ollama tidak valid: {e}"))?;
+        .map_err(|e| format!("Invalid Ollama response format: {e}"))?;
 
     if !status.is_success() {
         let msg = parsed.error.unwrap_or_else(|| format!("HTTP {status}"));
@@ -99,7 +99,7 @@ pub async fn complete(
         .message
         .map(|m| m.content.trim().to_string())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| "Ollama mengembalikan respons kosong.".to_string())
+        .ok_or_else(|| "Ollama returned an empty response.".to_string())
 }
 
 pub async fn test_connection(base_url: &str, model: &str) -> Result<String, String> {
@@ -111,5 +111,5 @@ pub async fn test_connection(base_url: &str, model: &str) -> Result<String, Stri
         0.1,
     )
     .await?;
-    Ok(format!("Terhubung ke Ollama lokal ({model}) — respons: {reply}"))
+    Ok(format!("Connected to local Ollama ({model}) — response: {reply}"))
 }

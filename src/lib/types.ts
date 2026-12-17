@@ -43,6 +43,7 @@ export interface HotkeyStatus {
 }
 
 export type AiProviderKind = "none" | "groq" | "gemini" | "ollama";
+export type ThemeMode = "dark" | "light" | "system";
 
 export interface AppSettings {
   workStart: string;
@@ -65,6 +66,7 @@ export interface AppSettings {
   obsidianSyncEnabled: boolean;
   obsidianVaultPath: string;
   obsidianSubfolder: string;
+  theme: ThemeMode;
   workdayDate: string;
   hotkeyStatus: HotkeyStatus;
 }
@@ -87,6 +89,7 @@ export interface SettingsPatch {
   obsidianSyncEnabled?: boolean;
   obsidianVaultPath?: string;
   obsidianSubfolder?: string;
+  theme?: ThemeMode;
 }
 
 export interface SearchLogsParams {

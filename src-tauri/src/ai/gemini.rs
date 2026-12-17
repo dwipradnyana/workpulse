@@ -64,7 +64,7 @@ fn build_client() -> Result<Client, String> {
     Client::builder()
         .timeout(Duration::from_secs(30))
         .build()
-        .map_err(|e| format!("Gagal menginisialisasi HTTP client: {e}"))
+        .map_err(|e| format!("Failed to initialize HTTP client: {e}"))
 }
 
 pub async fn complete(
@@ -101,13 +101,13 @@ pub async fn complete(
         .json(&payload)
         .send()
         .await
-        .map_err(|e| format!("Koneksi ke Gemini API gagal: {e}"))?;
+        .map_err(|e| format!("Failed to connect to Gemini API: {e}"))?;
 
     let status = resp.status();
     let body_text = resp
         .text()
         .await
-        .map_err(|e| format!("Gagal membaca respons Gemini API: {e}"))?;
+        .map_err(|e| format!("Failed to read Gemini API response: {e}"))?;
 
     if !status.is_success() {
         let detail = serde_json::from_str::<GeminiResponse>(&body_text)
@@ -119,7 +119,7 @@ pub async fn complete(
     }
 
     let parsed: GeminiResponse = serde_json::from_str(&body_text)
-        .map_err(|e| format!("Format respons Gemini tidak sesuai: {e}"))?;
+        .map_err(|e| format!("Unexpected Gemini response format: {e}"))?;
 
     let text = parsed
         .candidates
@@ -136,7 +136,7 @@ pub async fn complete(
 
     let trimmed = text.trim().to_string();
     if trimmed.is_empty() {
-        Err("Gemini API mengembalikan respons kosong.".to_string())
+        Err("Gemini API returned an empty response.".to_string())
     } else {
         Ok(trimmed)
     }
@@ -151,5 +151,5 @@ pub async fn test_connection(api_key: &str, model: &str) -> Result<String, Strin
         0.1,
     )
     .await?;
-    Ok(format!("Terhubung ke Gemini ({model}) — respons: {reply}"))
+    Ok(format!("Connected to Gemini ({model}) — response: {reply}"))
 }

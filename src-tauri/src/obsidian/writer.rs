@@ -39,11 +39,11 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 pub fn resolve_managed_root(vault_path: &str, subfolder: &str) -> Result<PathBuf, String> {
     let trimmed = vault_path.trim();
     if trimmed.is_empty() {
-        return Err("Folder Obsidian Vault belum dipilih di Settings / Obsidian Sync.".to_string());
+        return Err("Obsidian Vault folder is not configured in Obsidian Sync.".to_string());
     }
     let vault = Path::new(trimmed);
     if !vault.exists() || !vault.is_dir() {
-        return Err(format!("Folder Vault tidak ditemukan: {trimmed}"));
+        return Err(format!("Vault folder not found: {trimmed}"));
     }
 
     let safe_sub = sanitize_windows_filename(if subfolder.trim().is_empty() {
@@ -53,14 +53,14 @@ pub fn resolve_managed_root(vault_path: &str, subfolder: &str) -> Result<PathBuf
     });
     let root = vault.join(&safe_sub);
     fs::create_dir_all(&root)
-        .map_err(|e| format!("Gagal membuat folder '{safe_sub}' di Vault: {e}"))?;
+        .map_err(|e| format!("Failed to create '{safe_sub}' folder in Vault: {e}"))?;
     Ok(root)
 }
 
 fn ensure_within_root(root: &Path, rel_path: &Path) -> Result<PathBuf, String> {
     for comp in rel_path.components() {
         if matches!(comp, Component::ParentDir | Component::RootDir | Component::Prefix(_)) {
-            return Err("Path tujuan keluar dari folder terkelola WorkPulse.".to_string());
+            return Err("Target path escapes the managed WorkPulse folder.".to_string());
         }
     }
     Ok(root.join(rel_path))
@@ -69,7 +69,7 @@ fn ensure_within_root(root: &Path, rel_path: &Path) -> Result<PathBuf, String> {
 pub fn atomic_write_file(target: &Path, content: &str) -> Result<(), String> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)
-            .map_err(|e| format!("Gagal membuat subfolder Obsidian: {e}"))?;
+            .map_err(|e| format!("Failed to create Obsidian subfolder: {e}"))?;
     }
 
     let file_name = target
@@ -79,7 +79,7 @@ pub fn atomic_write_file(target: &Path, content: &str) -> Result<(), String> {
     let tmp_path = target.with_file_name(format!(".{file_name}.workpulse.tmp"));
 
     fs::write(&tmp_path, content.as_bytes())
-        .map_err(|e| format!("Gagal menulis file sementara: {e}"))?;
+        .map_err(|e| format!("Failed to write temporary file: {e}"))?;
 
     // On Windows, fs::rename replaces an existing target file since Rust 1.x/std on modern NTFS,
     // though removing old target or handling fallback keeps it reliable across filesystems.
@@ -87,10 +87,10 @@ pub fn atomic_write_file(target: &Path, content: &str) -> Result<(), String> {
         if target.exists() {
             let _ = fs::remove_file(target);
             fs::rename(&tmp_path, target)
-                .map_err(|e2| format!("Gagal memindahkan file atomik: {e2}"))?;
+                .map_err(|e2| format!("Failed atomic file rename: {e2}"))?;
         } else {
             let _ = fs::remove_file(&tmp_path);
-            return Err(format!("Gagal memindahkan file atomik: {err}"));
+            return Err(format!("Failed atomic file rename: {err}"));
         }
     }
 
@@ -119,11 +119,11 @@ pub fn write_guarded_markdown(
             |row| row.get(0),
         )
         .optional()
-        .map_err(|e| format!("Gagal membaca status sync Obsidian: {e}"))?;
+        .map_err(|e| format!("Failed to read Obsidian sync state: {e}"))?;
 
     if target.exists() {
         let disk_bytes = fs::read(&target)
-            .map_err(|e| format!("Gagal membaca file Obsidian '{target_str}': {e}"))?;
+            .map_err(|e| format!("Failed to read Obsidian file '{target_str}': {e}"))?;
         let disk_hash = sha256_hex(&disk_bytes);
 
         if disk_hash == new_hash {
@@ -164,6 +164,6 @@ pub fn upsert_sync_state(
            synced_at = datetime('now')",
         params![file_path, entity_type, entity_key, last_hash],
     )
-    .map_err(|e| format!("Gagal menyimpan obsidian_sync_state: {e}"))?;
+    .map_err(|e| format!("Failed to save obsidian_sync_state: {e}"))?;
     Ok(())
 }

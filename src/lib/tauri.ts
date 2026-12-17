@@ -27,7 +27,7 @@ import type {
   WorkLog,
 } from "./types";
 
-const PREVIEW_STORAGE_KEY = "workpulse_browser_preview_v4";
+const PREVIEW_STORAGE_KEY = "workpulse_browser_preview_v5";
 
 interface PreviewStore {
   nextId: number;
@@ -90,7 +90,7 @@ function loadPreviewStore(): PreviewStore {
     priorities: [
       {
         id: 1,
-        title: "Finalisasi Auth API & token refresh test",
+        title: "Finalize Auth API & token refresh tests",
         status: "todo",
         targetDate: today,
         sortOrder: 0,
@@ -110,17 +110,17 @@ function loadPreviewStore(): PreviewStore {
     logs: [
       {
         id: 1,
-        content: "Refactor token refresh selesai, unit test hijau semua #win",
+        content: "Token refresh refactor completed, all unit tests passing #win",
         tags: ["#win"],
         priorityId: 1,
-        priorityTitle: "Finalisasi Auth API & token refresh test",
+        priorityTitle: "Finalize Auth API & token refresh tests",
         workdayDate: today,
         createdAt: nowIso,
         updatedAt: nowIso,
       },
       {
         id: 2,
-        content: "Diskusi arsitektur retry JSON untuk Ollama 3B dengan tim backend #meeting",
+        content: "Backend sync: agreed on 15m Redis TTL for session tokens #meeting",
         tags: ["#meeting"],
         priorityId: null,
         priorityTitle: null,
@@ -152,6 +152,7 @@ function loadPreviewStore(): PreviewStore {
       obsidianSyncEnabled: false,
       obsidianVaultPath: "",
       obsidianSubfolder: "WorkPulse",
+      theme: "dark",
     },
   };
   localStorage.setItem(PREVIEW_STORAGE_KEY, JSON.stringify(seeded));
@@ -235,8 +236,8 @@ export async function healthCheck(): Promise<HealthStatus> {
     return {
       appVersion: "0.1.0 (browser preview)",
       dbConnected: false,
-      dbPath: "Browser preview (localStorage) — jalankan via Tauri untuk SQLite lokal",
-      settingsCount: 19,
+      dbPath: "Browser preview (localStorage) — run via Tauri for local SQLite",
+      settingsCount: 20,
       logsCount: store.logs.length,
       prioritiesCount: store.priorities.length,
     };
@@ -246,7 +247,7 @@ export async function healthCheck(): Promise<HealthStatus> {
 
 export async function sendTestNotification(): Promise<void> {
   if (!isTauriRuntime()) {
-    throw new Error("Windows notification hanya aktif di Tauri desktop.");
+    throw new Error("Windows notifications are only available in the Tauri desktop app.");
   }
   await invoke("send_test_notification");
 }
@@ -286,7 +287,7 @@ export async function createPriority(title: string, targetDate?: string): Promis
       (p) => p.targetDate === effective && p.status !== "parked"
     );
     if (active.length >= 3) {
-      throw new Error("Maksimal 3 prioritas aktif per hari.");
+      throw new Error("Maximum 3 active priorities per day.");
     }
     const now = new Date().toISOString();
     const item: Priority = {
@@ -355,7 +356,7 @@ export async function promotePriority(id: number, targetDate?: string): Promise<
       (p) => p.targetDate === effective && p.status !== "parked"
     ).length;
     if (activeCount >= 3) {
-      throw new Error("Today sudah punya 3 prioritas aktif.");
+      throw new Error("Today already has 3 active priorities.");
     }
     const item = store.priorities.find((p) => p.id === id);
     if (item) {
@@ -597,7 +598,7 @@ export async function generateStandup(params: {
 }): Promise<GeneratedStandupResult> {
   if (!isTauriRuntime()) {
     throw new Error(
-      "AI Provider aktif saat dijalankan via Tauri desktop. Gunakan 'Template Offline' untuk preview di browser."
+      "AI Provider is available in the Tauri desktop app. Use 'Offline Template' in browser preview."
     );
   }
   return invoke<GeneratedStandupResult>("generate_standup", params);
@@ -610,7 +611,7 @@ export async function extractMeetingNotes(params: {
 }): Promise<ExtractedMeetingResponse> {
   if (!isTauriRuntime()) {
     throw new Error(
-      "Ekstraksi AI aktif saat dijalankan via Tauri desktop. Gunakan 'Template Offline' untuk preview di browser."
+      "AI extraction is available in the Tauri desktop app. Use 'Offline' in browser preview."
     );
   }
   return invoke<ExtractedMeetingResponse>("extract_meeting_notes", params);
@@ -622,14 +623,14 @@ export async function polishMessage(params: {
   lang: string;
 }): Promise<PolishedMessageResult> {
   if (!isTauriRuntime()) {
-    throw new Error("Message Polisher AI aktif saat dijalankan via Tauri desktop.");
+    throw new Error("Message Polisher AI is available in the Tauri desktop app.");
   }
   return invoke<PolishedMessageResult>("polish_message", params);
 }
 
 export async function testAiConnection(providerOverride?: AiProviderKind): Promise<string> {
   if (!isTauriRuntime()) {
-    return "Test koneksi AI tersedia saat dijalankan via Tauri desktop.";
+    return "AI connection test is available in the Tauri desktop app.";
   }
   return invoke<string>("test_ai_connection", {
     providerOverride: providerOverride ?? null,
@@ -725,8 +726,8 @@ export async function saveMeetingNote(params: {
       id: store.nextId++,
       meetingId,
       task: it.task,
-      pic: it.pic || "tidak disebut",
-      deadline: it.deadline || "tidak disebut",
+      pic: it.pic || "not mentioned",
+      deadline: it.deadline || "not mentioned",
       isMine: it.isMine,
       promotedPriorityId: null,
       done: false,
@@ -789,7 +790,7 @@ export async function promoteActionItem(actionItemId: number): Promise<number> {
         return created.id;
       }
     }
-    throw new Error("Action item tidak ditemukan.");
+    throw new Error("Action item not found.");
   }
   return invoke<number>("promote_action_item", { actionItemId });
 }
@@ -873,12 +874,12 @@ export async function updateHotkey(shortcut: string): Promise<HotkeyStatus> {
 
 export async function pickObsidianVault(): Promise<string | null> {
   if (!isTauriRuntime()) {
-    throw new Error("Pemilih folder native tersedia saat dijalankan di Tauri desktop.");
+    throw new Error("Native folder picker is available in the Tauri desktop app.");
   }
   const selected = await openDialog({
     directory: true,
     multiple: false,
-    title: "Pilih Folder Obsidian Vault",
+    title: "Select Obsidian Vault Folder",
   });
   return typeof selected === "string" ? selected : null;
 }
@@ -994,11 +995,11 @@ export async function getMorningCarryover(): Promise<MorningCarryOverPayload | n
 
 export async function exportDbBackup(): Promise<string | null> {
   if (!isTauriRuntime()) {
-    throw new Error("Backup database SQLite tersedia saat dijalankan di Tauri desktop.");
+    throw new Error("SQLite database backup is available in the Tauri desktop app.");
   }
   const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const dest = await saveDialog({
-    title: "Simpan Backup Database WorkPulse",
+    title: "Save WorkPulse Database Backup",
     defaultPath: `workpulse-backup-${today}.db`,
     filters: [{ name: "SQLite Database", extensions: ["db"] }],
   });
@@ -1008,10 +1009,10 @@ export async function exportDbBackup(): Promise<string | null> {
 
 export async function restoreDbBackup(): Promise<boolean> {
   if (!isTauriRuntime()) {
-    throw new Error("Restore database SQLite tersedia saat dijalankan di Tauri desktop.");
+    throw new Error("SQLite database restore is available in the Tauri desktop app.");
   }
   const src = await openDialog({
-    title: "Pilih File Backup WorkPulse (.db)",
+    title: "Select WorkPulse Backup File (.db)",
     multiple: false,
     filters: [{ name: "SQLite Database", extensions: ["db"] }],
   });

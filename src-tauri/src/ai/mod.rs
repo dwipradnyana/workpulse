@@ -20,33 +20,33 @@ pub fn key_account_for(provider: &str) -> &'static str {
 pub fn save_secret(account: &str, secret: &str) -> Result<(), String> {
     let trimmed = secret.trim();
     if trimmed.is_empty() {
-        return Err("API key tidak boleh kosong.".to_string());
+        return Err("API key cannot be empty.".to_string());
     }
     let entry = Entry::new(KEYRING_SERVICE, account)
-        .map_err(|e| format!("Gagal mengakses credential store OS: {e}"))?;
+        .map_err(|e| format!("Failed to access OS credential store: {e}"))?;
     entry
         .set_password(trimmed)
-        .map_err(|e| format!("Gagal menyimpan API key ke credential store: {e}"))?;
+        .map_err(|e| format!("Failed to save API key to credential store: {e}"))?;
     Ok(())
 }
 
 pub fn load_secret(account: &str) -> Result<Option<String>, String> {
     let entry = Entry::new(KEYRING_SERVICE, account)
-        .map_err(|e| format!("Gagal mengakses credential store OS: {e}"))?;
+        .map_err(|e| format!("Failed to access OS credential store: {e}"))?;
     match entry.get_password() {
         Ok(val) if !val.trim().is_empty() => Ok(Some(val)),
         Ok(_) => Ok(None),
         Err(keyring::Error::NoEntry) => Ok(None),
-        Err(e) => Err(format!("Gagal membaca API key dari credential store: {e}")),
+        Err(e) => Err(format!("Failed to read API key from credential store: {e}")),
     }
 }
 
 pub fn delete_secret(account: &str) -> Result<(), String> {
     let entry = Entry::new(KEYRING_SERVICE, account)
-        .map_err(|e| format!("Gagal mengakses credential store OS: {e}"))?;
+        .map_err(|e| format!("Failed to access OS credential store: {e}"))?;
     match entry.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(format!("Gagal menghapus API key: {e}")),
+        Err(e) => Err(format!("Failed to delete API key: {e}")),
     }
 }
 
@@ -66,13 +66,13 @@ pub fn load_active_config(conn: &Connection) -> Result<ActiveAiConfig, String> {
         "groq" => {
             if !acknowledged {
                 return Err(
-                    "Harap setujui peringatan privasi AI di Settings sebelum mengirim catatan ke Groq."
+                    "Please acknowledge the AI privacy notice in Settings before sending logs to Groq."
                         .to_string(),
                 );
             }
             let model = get_setting(conn, "groq_model", "llama-3.3-70b-versatile");
             let api_key = load_secret("groq_api_key")?
-                .ok_or_else(|| "API key Groq belum disimpan di Settings.".to_string())?;
+                .ok_or_else(|| "Groq API key is not configured in Settings.".to_string())?;
             Ok(ActiveAiConfig {
                 provider,
                 model,
@@ -83,13 +83,13 @@ pub fn load_active_config(conn: &Connection) -> Result<ActiveAiConfig, String> {
         "gemini" => {
             if !acknowledged {
                 return Err(
-                    "Harap setujui peringatan privasi AI (termasuk ketentuan pelatihan data Gemini Free Tier) di Settings."
+                    "Please acknowledge the AI privacy notice (including Gemini Free Tier training terms) in Settings."
                         .to_string(),
                 );
             }
             let model = get_setting(conn, "gemini_model", "gemini-2.5-flash");
             let api_key = load_secret("gemini_api_key")?
-                .ok_or_else(|| "API key Gemini belum disimpan di Settings.".to_string())?;
+                .ok_or_else(|| "Gemini API key is not configured in Settings.".to_string())?;
             Ok(ActiveAiConfig {
                 provider,
                 model,
@@ -108,7 +108,7 @@ pub fn load_active_config(conn: &Connection) -> Result<ActiveAiConfig, String> {
             })
         }
         _ => Err(
-            "AI provider belum diaktifkan. Pilih Groq, Gemini, atau Ollama di tab Settings."
+            "AI provider is disabled. Enable Groq, Gemini, or Ollama in Settings."
                 .to_string(),
         ),
     }
@@ -133,7 +133,7 @@ pub async fn complete_with_config(
             ollama::complete(&cfg.ollama_url, &cfg.model, system_prompt, user_prompt, temperature)
                 .await
         }
-        _ => Err("Provider AI tidak dikenal.".to_string()),
+        _ => Err("Unknown AI provider.".to_string()),
     }
 }
 
@@ -148,7 +148,7 @@ pub struct ExtractedActionItem {
 }
 
 fn default_unknown() -> String {
-    "tidak disebut".to_string()
+    "not mentioned".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -174,14 +174,28 @@ fn strip_markdown_fences(raw: &str) -> String {
     trimmed.to_string()
 }
 
+fn normalize_unknown_field(val: &str) -> String {
+    let trimmed = val.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("unknown")
+        || trimmed.eq_ignore_ascii_case("tidak disebut")
+        || trimmed == "-"
+        || trimmed.eq_ignore_ascii_case("n/a")
+    {
+        "not mentioned".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 pub fn parse_and_normalize_meeting_json(raw: &str) -> Result<ExtractedMeetingPayload, String> {
     let cleaned = strip_markdown_fences(raw);
     let mut parsed: ExtractedMeetingPayload = serde_json::from_str(&cleaned)
-        .map_err(|e| format!("JSON tidak valid: {e}"))?;
+        .map_err(|e| format!("Invalid JSON: {e}"))?;
 
     parsed.tldr = parsed.tldr.trim().to_string();
     if parsed.tldr.is_empty() {
-        return Err("Field 'tldr' kosong.".to_string());
+        return Err("Field 'tldr' is empty.".to_string());
     }
     parsed.decisions = parsed
         .decisions
@@ -198,18 +212,8 @@ pub fn parse_and_normalize_meeting_json(raw: &str) -> Result<ExtractedMeetingPay
             if item.task.is_empty() {
                 return None;
             }
-            let pic = item.pic.trim();
-            item.pic = if pic.is_empty() || pic.eq_ignore_ascii_case("unknown") || pic == "-" {
-                "tidak disebut".to_string()
-            } else {
-                pic.to_string()
-            };
-            let dl = item.deadline.trim();
-            item.deadline = if dl.is_empty() || dl.eq_ignore_ascii_case("unknown") || dl == "-" {
-                "tidak disebut".to_string()
-            } else {
-                dl.to_string()
-            };
+            item.pic = normalize_unknown_field(&item.pic);
+            item.deadline = normalize_unknown_field(&item.deadline);
             Some(item)
         })
         .collect();
@@ -238,7 +242,7 @@ pub async fn extract_meeting_with_retry(
             }
             Err(parse_err) => {
                 return Err(format!(
-                    "Model AI gagal menghasilkan JSON terstruktur setelah 2x retry ({parse_err}). Gunakan mode Offline atau edit manual."
+                    "Model failed to produce valid JSON after 2 retries ({parse_err}). Use Offline mode or edit manually."
                 ));
             }
         }

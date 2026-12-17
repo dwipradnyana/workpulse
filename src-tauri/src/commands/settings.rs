@@ -42,6 +42,7 @@ pub struct AppSettings {
     pub obsidian_sync_enabled: bool,
     pub obsidian_vault_path: String,
     pub obsidian_subfolder: String,
+    pub theme: String,
     pub workday_date: String,
     pub hotkey_status: HotkeyStatus,
 }
@@ -66,6 +67,7 @@ pub struct SettingsPatch {
     pub obsidian_sync_enabled: Option<bool>,
     pub obsidian_vault_path: Option<String>,
     pub obsidian_subfolder: Option<String>,
+    pub theme: Option<String>,
 }
 
 #[tauri::command]
@@ -112,6 +114,7 @@ pub fn get_settings(
         obsidian_sync_enabled: get_setting(&conn, "obsidian_sync_enabled", "false") == "true",
         obsidian_vault_path: get_setting(&conn, "obsidian_vault_path", ""),
         obsidian_subfolder: get_setting(&conn, "obsidian_subfolder", "WorkPulse"),
+        theme: get_setting(&conn, "theme", "dark"),
         workday_date: current_workday_for_conn(&conn),
         hotkey_status,
     })
@@ -138,7 +141,7 @@ pub fn update_settings(
     if let Some(v) = patch.workday_cutoff_hour {
         let trimmed = v.trim();
         chrono::NaiveTime::parse_from_str(trimmed, "%H:%M")
-            .map_err(|_| "Format Workday Cutoff harus HH:MM (contoh: 04:00).".to_string())?;
+            .map_err(|_| "Workday cutoff must use HH:MM format (e.g. 04:00).".to_string())?;
         set_setting(&conn, "workday_cutoff_hour", trimmed)?;
     }
     if let Some(v) = patch.shutdown_reminder_time {
@@ -220,6 +223,13 @@ pub fn update_settings(
             if trimmed.is_empty() { "WorkPulse" } else { trimmed },
         )?;
     }
+    if let Some(theme) = patch.theme {
+        let normalized = match theme.as_str() {
+            "light" | "system" | "dark" => theme,
+            _ => "dark".to_string(),
+        };
+        set_setting(&conn, "theme", &normalized)?;
+    }
 
     drop(conn);
     let _ = app.emit("data:changed", serde_json::json!({ "scope": "settings" }));
@@ -263,7 +273,7 @@ pub fn update_hotkey(
     let trimmed = shortcut.trim().to_string();
     let parsed: Shortcut = trimmed
         .parse()
-        .map_err(|_| format!("Kombinasi shortcut '{trimmed}' tidak valid. Contoh: Ctrl+Alt+Space"))?;
+        .map_err(|_| format!("Invalid shortcut '{trimmed}'. Example: Ctrl+Alt+Space"))?;
 
     let manager = app.global_shortcut();
     let _ = manager.unregister_all();
@@ -283,12 +293,12 @@ pub fn update_hotkey(
         let status = HotkeyStatus {
             shortcut: trimmed.clone(),
             registered: false,
-            error: Some(format!("Shortcut bentrok atau ditolak OS: {err}")),
+            error: Some(format!("Shortcut conflicts with another app or was rejected by the OS: {err}")),
         };
         if let Ok(mut guard) = runtime.hotkey_status.lock() {
             *guard = status.clone();
         }
-        return Err(status.error.unwrap_or_else(|| "Gagal mendaftarkan shortcut.".to_string()));
+        return Err(status.error.unwrap_or_else(|| "Failed to register shortcut.".to_string()));
     }
 
     {

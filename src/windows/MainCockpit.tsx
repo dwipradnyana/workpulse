@@ -5,9 +5,11 @@ import {
   Calendar,
   FileText,
   History,
+  Monitor,
   Moon,
   Settings,
   Sparkles,
+  Sun,
   Zap,
 } from "lucide-react";
 import { AiAssistantView } from "../features/ai/AiAssistantView";
@@ -29,9 +31,11 @@ import {
   subscribeFocusTick,
   subscribeShutdownPrompt,
   toggleQuickCapture,
+  updateSettings,
 } from "../lib/tauri";
 import { formatWorkdayLabel } from "../lib/tags";
-import type { AppSettings, CockpitTab, FocusSnapshot } from "../lib/types";
+import { applyTheme } from "../lib/theme";
+import type { AppSettings, CockpitTab, FocusSnapshot, ThemeMode } from "../lib/types";
 
 const NAV_ITEMS: { id: CockpitTab; label: string; icon: typeof Calendar }[] = [
   { id: "today", label: "Today Cockpit", icon: Calendar },
@@ -54,6 +58,12 @@ const INITIAL_FOCUS: FocusSnapshot = {
   pendingRecovery: null,
 };
 
+const NEXT_THEME: Record<ThemeMode, ThemeMode> = {
+  dark: "light",
+  light: "system",
+  system: "dark",
+};
+
 export function MainCockpit() {
   const [activeTab, setActiveTab] = useState<CockpitTab>("today");
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -68,6 +78,7 @@ export function MainCockpit() {
     void getSettings().then((s) => {
       setSettings(s);
       setWorkdayDate(s.workdayDate);
+      applyTheme(s.theme);
     });
   };
 
@@ -118,9 +129,25 @@ export function MainCockpit() {
     };
   }, []);
 
+  const handleCycleTheme = async () => {
+    const current: ThemeMode = settings?.theme ?? "dark";
+    const next = NEXT_THEME[current];
+    applyTheme(next);
+    try {
+      const updated = await updateSettings({ theme: next });
+      setSettings(updated);
+    } catch {
+      // ignore transient error
+    }
+  };
+
+  const currentTheme: ThemeMode = settings?.theme ?? "dark";
+  const ThemeIcon =
+    currentTheme === "light" ? Sun : currentTheme === "system" ? Monitor : Moon;
+
   const dateSubtitle = workdayDate
     ? formatWorkdayLabel(workdayDate)
-    : new Intl.DateTimeFormat("id-ID", {
+    : new Intl.DateTimeFormat("en-US", {
         weekday: "long",
         day: "numeric",
         month: "short",
@@ -129,8 +156,7 @@ export function MainCockpit() {
   const aiReady = isAiProviderReady(settings);
 
   return (
-    <div className="flex h-screen bg-[#0F1219] text-[#F1F5F9]">
-      {/* Focus Recovery Modal */}
+    <div className="flex h-screen bg-[var(--wp-bg)] text-[var(--wp-text)]">
       {focusState.pendingRecovery && (
         <FocusRecoveryModal
           recovery={focusState.pendingRecovery}
@@ -139,7 +165,6 @@ export function MainCockpit() {
         />
       )}
 
-      {/* Shutdown Ritual Modal (matching FigCraft Screen 04) */}
       {shutdownOpen && (
         <ShutdownRitualModal
           targetDate={shutdownDate ?? (workdayDate || undefined)}
@@ -152,15 +177,15 @@ export function MainCockpit() {
         />
       )}
 
-      {/* Left Sidebar (matching FigCraft WorkPulse.figcraft) */}
-      <aside className="flex w-56 shrink-0 flex-col border-r border-[#262E40] bg-[#0B0D13] p-4">
+      {/* Left Sidebar */}
+      <aside className="flex w-56 shrink-0 flex-col border-r border-[var(--wp-border)] bg-[var(--wp-sidebar)] p-4">
         <div className="flex items-center gap-2.5 px-1 pb-5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500 text-white shadow-sm">
             <Zap className="h-4 w-4" />
           </div>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-sm font-bold text-[#F1F5F9]">WorkPulse</span>
-            <span className="font-mono text-[10px] text-[#64748B]">v1.1</span>
+            <span className="text-sm font-bold text-[var(--wp-text)]">WorkPulse</span>
+            <span className="font-mono text-[10px] text-[var(--wp-subtle)]">v1.1</span>
           </div>
         </div>
 
@@ -174,12 +199,14 @@ export function MainCockpit() {
                 onClick={() => setActiveTab(id)}
                 className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
                   active
-                    ? "border border-[#3B4666] bg-[#141824] text-[#F1F5F9]"
-                    : "border border-transparent text-[#94A3B8] hover:bg-[#141824]/60 hover:text-[#F1F5F9]"
+                    ? "border border-[var(--wp-border-strong)] bg-[var(--wp-card)] text-[var(--wp-text)] shadow-xs"
+                    : "border border-transparent text-[var(--wp-muted)] hover:bg-[var(--wp-hover)] hover:text-[var(--wp-text)]"
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 shrink-0 ${active ? "text-indigo-400" : "text-[#64748B]"}`}
+                  className={`h-4 w-4 shrink-0 ${
+                    active ? "text-indigo-500 dark:text-indigo-400" : "text-[var(--wp-subtle)]"
+                  }`}
                 />
                 <span>{label}</span>
               </button>
@@ -188,16 +215,16 @@ export function MainCockpit() {
         </nav>
 
         <div className="mt-auto space-y-2.5 pt-4">
-          <div className="rounded-lg border border-[#262E40] bg-[#141824] px-3 py-2 text-[11px]">
-            <div className="flex items-center gap-1.5 text-[#CBD5E1]">
+          <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] px-3 py-2 text-[11px]">
+            <div className="flex items-center gap-1.5 text-[var(--wp-text-secondary)]">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  aiReady ? "bg-emerald-400" : "bg-[#64748B]"
+                  aiReady ? "bg-emerald-500 dark:bg-emerald-400" : "bg-[var(--wp-subtle)]"
                 }`}
               />
               <span className="truncate">{getAiProviderLabel(settings)}</span>
             </div>
-            <div className="mt-0.5 text-[10px] text-[#64748B]">
+            <div className="mt-0.5 text-[10px] text-[var(--wp-subtle)]">
               {isTauriRuntime() ? "SQLite Local Active" : "Browser Preview"}
             </div>
           </div>
@@ -218,11 +245,10 @@ export function MainCockpit() {
 
       {/* Right Main Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar */}
-        <header className="flex items-center justify-between border-b border-[#262E40] bg-[#0F1219] px-6 py-3.5">
+        <header className="flex items-center justify-between border-b border-[var(--wp-border)] bg-[var(--wp-bg)] px-6 py-3.5">
           <div>
-            <h1 className="text-sm font-semibold capitalize text-[#F1F5F9]">{dateSubtitle}</h1>
-            <p className="mt-0.5 text-[11px] text-[#64748B]">
+            <h1 className="text-sm font-semibold text-[var(--wp-text)]">{dateSubtitle}</h1>
+            <p className="mt-0.5 text-[11px] text-[var(--wp-subtle)]">
               Workday {settings?.workStart ?? "09:00"} – {settings?.workEnd ?? "17:30"} · Cutoff{" "}
               {settings?.workdayCutoffHour ?? "04:00"}
             </p>
@@ -233,65 +259,73 @@ export function MainCockpit() {
 
             <button
               type="button"
-              onClick={() => void toggleQuickCapture()}
-              className="flex items-center gap-1.5 rounded-lg border border-[#3B4666] bg-[#141824] px-3 py-1.5 text-xs font-medium text-[#E2E8F0] transition hover:border-indigo-500/60 hover:bg-[#1B2130]"
+              onClick={() => void handleCycleTheme()}
+              title={`Theme: ${currentTheme} (click to switch)`}
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] px-2.5 py-1.5 text-xs text-[var(--wp-muted)] transition hover:border-[var(--wp-border-strong)] hover:text-[var(--wp-text)]"
             >
-              <Zap className="h-3.5 w-3.5 text-indigo-400" />
+              <ThemeIcon className="h-3.5 w-3.5" />
+              <span className="capitalize">{currentTheme}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleQuickCapture()}
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border-strong)] bg-[var(--wp-card)] px-3 py-1.5 text-xs font-medium text-[var(--wp-text)] transition hover:border-indigo-500/60 hover:bg-[var(--wp-hover)]"
+            >
+              <Zap className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
               + Quick Capture
-              <kbd className="ml-1 rounded bg-[#0B0D13] px-1.5 py-0.5 font-mono text-[10px] text-[#94A3B8]">
+              <kbd className="ml-1 rounded bg-[var(--wp-sidebar)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--wp-muted)]">
                 {settings?.hotkey ?? "Ctrl+Alt+Space"}
               </kbd>
             </button>
           </div>
         </header>
 
-        {/* Hotkey Conflict Alert */}
         {settings && isTauriRuntime() && !settings.hotkeyStatus.registered && (
-          <div className="flex items-center justify-between gap-3 border-b border-amber-500/30 bg-amber-500/10 px-6 py-2 text-xs text-amber-200">
+          <div className="flex items-center justify-between gap-3 border-b border-amber-500/35 bg-amber-500/10 px-6 py-2 text-xs text-amber-800 dark:text-amber-200">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500 dark:text-amber-400" />
               <span>
                 {settings.hotkeyStatus.error ??
-                  `Shortcut ${settings.hotkey} bentrok dengan aplikasi lain.`}
+                  `Shortcut ${settings.hotkey} conflicts with another app.`}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setActiveTab("settings")}
-              className="shrink-0 rounded border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-medium text-amber-200 hover:bg-amber-500/20"
+              className="shrink-0 rounded border border-amber-500/40 px-2.5 py-0.5 text-[11px] font-medium hover:bg-amber-500/20"
             >
-              Ganti di Settings
+              Change in Settings
             </button>
           </div>
         )}
 
         {toastBanner && (
-          <div className="flex items-center justify-between border-b border-emerald-500/30 bg-emerald-500/10 px-6 py-2 text-xs text-emerald-200">
+          <div className="flex items-center justify-between border-b border-emerald-500/35 bg-emerald-500/10 px-6 py-2 text-xs text-emerald-800 dark:text-emerald-200">
             <span>{toastBanner}</span>
             <button
               type="button"
               onClick={() => setToastBanner(null)}
-              className="text-emerald-300 hover:text-white"
+              className="hover:opacity-80"
             >
-              Tutup
+              Dismiss
             </button>
           </div>
         )}
 
         {bannerError && (
-          <div className="flex items-center justify-between border-b border-red-500/30 bg-red-500/10 px-6 py-2 text-xs text-red-200">
+          <div className="flex items-center justify-between border-b border-red-500/35 bg-red-500/10 px-6 py-2 text-xs text-red-800 dark:text-red-200">
             <span>{bannerError}</span>
             <button
               type="button"
               onClick={() => setBannerError(null)}
-              className="text-red-300 hover:text-white"
+              className="hover:opacity-80"
             >
-              Tutup
+              Dismiss
             </button>
           </div>
         )}
 
-        {/* Content */}
         <main className="flex-1 overflow-y-auto p-6">
           <div className="mx-auto max-w-5xl">
             {activeTab === "today" && <TodayView onWorkdayDateChange={setWorkdayDate} />}

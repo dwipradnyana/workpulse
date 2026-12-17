@@ -153,7 +153,7 @@ pub fn spawn_focus_ticker(app: AppHandle) {
 
             // Detect OS sleep / hibernation gap (> 15s between 1s ticks).
             if jumped_seconds > 15 {
-                pause_from_background(&app, &runtime, &db, "sleep", "Sesi Fokus Dijeda (Sleep)", "Laptop baru saja sleep/hibernasi. Sesi fokus dijeda otomatis agar waktunya tetap akurat.");
+                pause_from_background(&app, &runtime, &db, "sleep", "Focus Session Paused (Sleep)", "Your PC went to sleep or hibernated. Focus timer was paused automatically.");
                 continue;
             }
 
@@ -172,7 +172,7 @@ pub fn spawn_focus_ticker(app: AppHandle) {
             };
 
             if idle_threshold_secs > 0 && idle_win::get_idle_seconds() >= idle_threshold_secs {
-                pause_from_background(&app, &runtime, &db, "idle", "Sesi Fokus Dijeda (Idle)", "Tidak ada aktivitas terdeteksi. Sesi fokus dijeda otomatis.");
+                pause_from_background(&app, &runtime, &db, "idle", "Focus Session Paused (Idle)", "No keyboard or mouse activity detected. Focus timer was paused automatically.");
                 continue;
             }
 
@@ -233,10 +233,10 @@ pub fn spawn_focus_ticker(app: AppHandle) {
 
                 set_tray_tooltip(&app, "WorkPulse — Workday Cockpit");
                 let body = match priority_title {
-                    Some(title) => format!("Sesi {planned_minutes} menit untuk '{title}' selesai!"),
-                    None => format!("Sesi fokus {planned_minutes} menit selesai!"),
+                    Some(title) => format!("{planned_minutes}-minute focus session for '{title}' completed!"),
+                    None => format!("{planned_minutes}-minute focus session completed!"),
                 };
-                let _ = send_notification(&app, "Sesi Fokus Selesai", &body);
+                let _ = send_notification(&app, "Focus Session Complete", &body);
                 let _ = app.emit(
                     "focus:completed",
                     serde_json::json!({ "sessionId": session_id, "plannedMinutes": planned_minutes }),
@@ -271,7 +271,7 @@ pub fn spawn_focus_ticker(app: AppHandle) {
                     let _ = send_notification(
                         &app,
                         "20-20-20 Eye Rest",
-                        "Sudah 20 menit fokus—lihat objek jauh 20 detik untuk istirahatkan mata.",
+                        "20 minutes of focus — look at something 20 feet away for 20 seconds.",
                     );
                     let _ = app.emit("wellness:nudge", serde_json::json!({ "kind": "eye_rest" }));
                 }
@@ -286,8 +286,8 @@ pub fn spawn_focus_ticker(app: AppHandle) {
                 if water_on {
                     let _ = send_notification(
                         &app,
-                        "Waktunya Minum Air",
-                        "Sudah 1 jam bekerja—minum air sebentar biar tetap segar.",
+                        "Hydration Break",
+                        "1 hour of focus — grab a glass of water to stay refreshed.",
                     );
                     let _ = app.emit("wellness:nudge", serde_json::json!({ "kind": "water" }));
                 }
@@ -408,8 +408,8 @@ fn check_shutdown_reminder(app: &AppHandle, db: &DbState, runtime: &RuntimeState
 
     let _ = send_notification(
         app,
-        "Waktunya Shutdown Ritual",
-        "Tinjau progres hari ini, park sisa tugas, dan tutup hari kerja dengan tenang.",
+        "Time for Shutdown Ritual",
+        "Review today's progress, park remaining tasks, and wrap up your workday.",
     );
     show_main(app);
     let _ = app.emit("shutdown:prompt", serde_json::json!({ "date": workday_date }));

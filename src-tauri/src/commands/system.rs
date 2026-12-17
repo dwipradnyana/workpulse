@@ -48,7 +48,7 @@ pub fn send_test_notification(app: AppHandle) -> Result<(), String> {
     send_notification(
         &app,
         "WorkPulse Notification Test",
-        "Notifikasi desktop Windows berjalan normal.",
+        "Windows desktop notifications are working properly.",
     )
 }
 

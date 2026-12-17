@@ -66,7 +66,7 @@ pub fn format_daily_markdown(
     );
 
     if priorities.is_empty() {
-        md.push_str("- _Belum ada prioritas tercatat._\n");
+        md.push_str("- _No priorities recorded yet._\n");
     } else {
         for p in priorities {
             let mark = if p.status == "done" { "x" } else { " " };
@@ -76,7 +76,7 @@ pub fn format_daily_markdown(
 
     md.push_str("\n## Work Log\n");
     if logs.is_empty() {
-        md.push_str("- _Belum ada catatan kerja._\n");
+        md.push_str("- _No work logs recorded yet._\n");
     } else {
         for l in logs {
             md.push_str(&format!("- `{}` — {}\n", l.time_hhmm, l.content));
@@ -116,7 +116,7 @@ pub fn format_meeting_markdown(
     );
 
     if decisions.is_empty() {
-        md.push_str("- _Tidak ada keputusan khusus._\n");
+        md.push_str("- _No specific decisions recorded._\n");
     } else {
         for d in decisions {
             md.push_str(&format!("- {d}\n"));
@@ -125,7 +125,7 @@ pub fn format_meeting_markdown(
 
     md.push_str("\n## Action Items\n| Status | Task | PIC | Deadline |\n| :--- | :--- | :--- | :--- |\n");
     if action_items.is_empty() {
-        md.push_str("| — | _Tidak ada action item_ | — | — |\n");
+        md.push_str("| — | _No action items_ | — | — |\n");
     } else {
         for item in action_items {
             let status = if item.done { "Done" } else { "Open" };

@@ -228,7 +228,7 @@ pub fn skip_shutdown(
 
     let note = reason
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "Skipped / Cuti / Libur".to_string());
+        .unwrap_or_else(|| "Skipped / Day Off".to_string());
 
     conn.execute(
         "INSERT INTO shutdown_reviews (review_date, small_win, reflection)

@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter, State};
 pub fn export_db_backup(db: State<'_, DbState>, dest_path: String) -> Result<String, String> {
     let trimmed = dest_path.trim();
     if trimmed.is_empty() {
-        return Err("Path tujuan backup tidak boleh kosong.".to_string());
+        return Err("Backup destination path cannot be empty.".to_string());
     }
 
     let conn = db
@@ -18,14 +18,14 @@ pub fn export_db_backup(db: State<'_, DbState>, dest_path: String) -> Result<Str
         .map_err(|_| "Database lock poisoned".to_string())?;
 
     let mut dst_conn = Connection::open(trimmed)
-        .map_err(|e| format!("Gagal membuat file backup '{trimmed}': {e}"))?;
+        .map_err(|e| format!("Failed to create backup file '{trimmed}': {e}"))?;
 
     let backup = Backup::new(&*conn, &mut dst_conn)
-        .map_err(|e| format!("Gagal memulai backup SQLite: {e}"))?;
+        .map_err(|e| format!("Failed to start SQLite backup: {e}"))?;
 
     backup
         .run_to_completion(64, Duration::from_millis(10), None)
-        .map_err(|e| format!("Gagal menyelesaikan backup SQLite: {e}"))?;
+        .map_err(|e| format!("Failed to finish SQLite backup: {e}"))?;
 
     Ok(trimmed.to_string())
 }
@@ -39,11 +39,11 @@ pub fn restore_db_backup(
 ) -> Result<(), String> {
     let trimmed = src_path.trim();
     if trimmed.is_empty() || !Path::new(trimmed).exists() {
-        return Err("File backup tidak ditemukan.".to_string());
+        return Err("Backup file not found.".to_string());
     }
 
     let src_conn = Connection::open(trimmed)
-        .map_err(|e| format!("Gagal membuka file backup '{trimmed}': {e}"))?;
+        .map_err(|e| format!("Failed to open backup file '{trimmed}': {e}"))?;
 
     // Verify the file looks like a valid WorkPulse database before overwriting.
     for required_table in ["priorities", "work_logs", "app_settings"] {
@@ -56,7 +56,7 @@ pub fn restore_db_backup(
             .unwrap_or(false);
         if !exists {
             return Err(format!(
-                "File bukan backup WorkPulse yang valid (tabel '{required_table}' tidak ditemukan)."
+                "Invalid WorkPulse backup file (missing '{required_table}' table)."
             ));
         }
     }
@@ -78,11 +78,11 @@ pub fn restore_db_backup(
         // `restore` borrows `live_conn` mutably; keep it in its own scope so the
         // borrow ends before the lock guard is dropped.
         let restore = Backup::new(&src_conn, &mut *live_conn)
-            .map_err(|e| format!("Gagal memulai restore SQLite: {e}"))?;
+            .map_err(|e| format!("Failed to start SQLite restore: {e}"))?;
 
         restore
             .run_to_completion(64, Duration::from_millis(10), None)
-            .map_err(|e| format!("Gagal menyelesaikan restore SQLite: {e}"))?;
+            .map_err(|e| format!("Failed to finish SQLite restore: {e}"))?;
     }
 
     drop(live_conn);
