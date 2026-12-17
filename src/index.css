@@ -60,22 +60,6 @@
   --overlay-shadow: 0 8px 30px rgb(0 0 0 / 0.4);
 }
 
-/* legacy-aliases:start — removed in Task 12 once every screen is migrated */
-:root {
-  --wp-bg: var(--bg);
-  --wp-sidebar: var(--sidebar);
-  --wp-card: var(--surface);
-  --wp-surface: var(--surface-2);
-  --wp-hover: var(--hover);
-  --wp-border: var(--border);
-  --wp-border-strong: var(--border-strong);
-  --wp-text: var(--fg);
-  --wp-text-secondary: var(--fg-secondary);
-  --wp-muted: var(--fg-muted);
-  --wp-subtle: var(--fg-subtle);
-}
-/* legacy-aliases:end */
-
 /* ── Tailwind theme mapping ─────────────────────────────────────── */
 @theme inline {
   --color-bg: var(--bg);
