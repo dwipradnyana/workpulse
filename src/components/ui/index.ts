@@ -16,3 +16,4 @@ export { Textarea } from "./Textarea";
 export { Dialog } from "./Dialog";
 export { DropdownMenu, type DropdownItem } from "./DropdownMenu";
 export { Tooltip, TooltipProvider } from "./Tooltip";
+export { FilterChip } from "./FilterChip";
