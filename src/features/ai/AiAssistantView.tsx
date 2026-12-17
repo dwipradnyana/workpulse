@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
+import { Check, Copy, Download, FileText, MessageSquare, Save, Sparkles, Trash2 } from "lucide-react";
 import {
-  AlertTriangle,
-  Check,
-  Copy,
-  Download,
-  FileText,
-  MessageSquare,
-  Save,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+  Badge,
+  Banner,
+  Button,
+  Card,
+  CardHeader,
+  Field,
+  IconButton,
+  Input,
+  SegmentedControl,
+  Textarea,
+} from "../../components/ui";
+import { cn } from "../../lib/cn";
 import { getAiProviderLabel, isAiProviderReady } from "../../lib/aiStatus";
 import {
   deleteStandupBrag,
@@ -257,45 +260,24 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
 
   return (
     <div className="space-y-5">
-      {/* Header & Sub-tab Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] p-1 text-xs">
-          <button
-            type="button"
-            onClick={() => setSubTab("standup")}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${
-              subTab === "standup"
-                ? "bg-indigo-500 text-white"
-                : "text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Standup &amp; Brag
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab("polisher")}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${
-              subTab === "polisher"
-                ? "bg-indigo-500 text-white"
-                : "text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
-            }`}
-          >
-            <MessageSquare className="h-3.5 w-3.5" />
-            Message Polisher
-          </button>
-        </div>
+        <SegmentedControl
+          ariaLabel="AI tool"
+          value={subTab}
+          onChange={setSubTab}
+          options={[
+            { value: "standup", label: "Standup & Brag", icon: Sparkles },
+            { value: "polisher", label: "Message Polisher", icon: MessageSquare },
+          ]}
+        />
 
         <button
           type="button"
           onClick={onOpenSettings}
-          className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-            aiReady
-              ? "border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
-              : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
-          }`}
+          className="inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[13px] text-fg-muted transition-colors hover:bg-hover hover:text-fg"
         >
-          ● {providerLabel}
+          <span className={cn("h-2 w-2 rounded-full", aiReady ? "bg-success" : "bg-warning")} />
+          {providerLabel}
         </button>
       </div>
 
@@ -303,125 +285,75 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
         <MessagePolisherPanel settings={settings} onOpenSettings={onOpenSettings} />
       ) : (
         <>
-          <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--wp-text)]">
-                  <Sparkles className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-                  Standup &amp; Brag Doc Generator
-                </h2>
-                <p className="mt-0.5 text-xs text-[var(--wp-muted)]">
-                  Select work logs, review or redact text before sending, and edit the result before
-                  saving.
-                </p>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-fg-muted">
+              Select work logs, review or redact text before sending, and edit the result before saving.
+            </p>
+            <SegmentedControl
+              ariaLabel="Summary type"
+              size="sm"
+              value={kind}
+              onChange={handleKindChange}
+              options={[
+                { value: "standup", label: "Daily Standup" },
+                { value: "brag", label: "Weekly / Brag Doc" },
+              ]}
+            />
+          </div>
 
-              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-1 text-xs">
-                <button
-                  type="button"
-                  onClick={() => handleKindChange("standup")}
-                  className={`rounded-md px-3 py-1 font-medium transition ${
-                    kind === "standup"
-                      ? "bg-indigo-500 text-white"
-                      : "text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
-                  }`}
-                >
-                  Daily Standup
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleKindChange("brag")}
-                  className={`rounded-md px-3 py-1 font-medium transition ${
-                    kind === "brag"
-                      ? "bg-indigo-500 text-white"
-                      : "text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
-                  }`}
-                >
-                  Weekly / Brag Doc
-                </button>
-              </div>
-            </div>
-
-            {!aiReady && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500 dark:text-amber-400" />
-                  <span>
-                    AI provider is not active or privacy consent is unchecked. You can still use{" "}
-                    <strong>Offline Template</strong> or configure a provider in Settings.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenSettings}
-                  className="rounded border border-amber-500/40 px-2.5 py-0.5 text-[11px] font-medium hover:bg-amber-500/20"
-                >
+          {!aiReady && (
+            <Banner
+              tone="warning"
+              action={
+                <Button size="sm" onClick={onOpenSettings}>
                   Open AI Settings
-                </button>
-              </div>
-            )}
-          </section>
-
-          {error && (
-            <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
-              {error}
-            </div>
-          )}
-          {statusMsg && (
-            <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-              {statusMsg}
-            </div>
+                </Button>
+              }
+            >
+              AI provider is not active or privacy consent is unchecked. You can still use{" "}
+              <strong className="font-semibold">Offline Template</strong> or configure a provider in Settings.
+            </Banner>
           )}
 
-          <div className="grid gap-5 lg:grid-cols-12">
-            {/* Left: Source Logs & Pre-Send Redaction */}
-            <section className="space-y-3 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4 lg:col-span-5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--wp-text)]">
-                  1. Select &amp; Review Input
-                </h3>
-                <span className="font-mono text-[11px] text-[var(--wp-muted)]">
-                  {selectedIds.length}/{logs.length} logs
-                </span>
+          {error && <Banner tone="danger">{error}</Banner>}
+          {statusMsg && <Banner tone="success">{statusMsg}</Banner>}
+
+          <div className="grid gap-5 @[960px]:grid-cols-12">
+            {/* Left: source logs & pre-send redaction */}
+            <Card className="flex flex-col gap-4 @[960px]:col-span-5">
+              <CardHeader
+                className="mb-0"
+                title="1. Select & review input"
+                actions={
+                  <span className="text-[13px] text-fg-muted tabular-nums">
+                    {selectedIds.length}/{logs.length} logs
+                  </span>
+                }
+              />
+
+              <div className="flex items-center gap-2">
+                <Input type="date" size="sm" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} aria-label="Period start" />
+                <span className="text-fg-subtle">–</span>
+                <Input type="date" size="sm" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} aria-label="Period end" />
               </div>
 
-              <div className="flex items-center gap-2 text-xs">
-                <input
-                  type="date"
-                  value={periodStart}
-                  onChange={(e) => setPeriodStart(e.target.value)}
-                  className="flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-2.5 py-1.5 text-xs text-[var(--wp-text)]"
-                />
-                <span className="text-[var(--wp-subtle)]">–</span>
-                <input
-                  type="date"
-                  value={periodEnd}
-                  onChange={(e) => setPeriodEnd(e.target.value)}
-                  className="flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-2.5 py-1.5 text-xs text-[var(--wp-text)]"
-                />
-              </div>
-
-              <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-2.5">
+              <div className="max-h-48 space-y-0.5 overflow-y-auto rounded-control border border-border bg-bg p-1.5">
                 {logs.length === 0 ? (
-                  <p className="py-3 text-center text-xs text-[var(--wp-subtle)]">
-                    No logs found in this date range.
-                  </p>
+                  <p className="py-4 text-center text-[13px] text-fg-subtle">No logs found in this date range.</p>
                 ) : (
                   logs.map((log) => (
                     <label
                       key={log.id}
-                      className="flex cursor-pointer items-start gap-2 rounded p-1 text-xs hover:bg-[var(--wp-hover)]"
+                      className="flex cursor-pointer items-start gap-2.5 rounded-[6px] px-2 py-1.5 text-[13px] hover:bg-hover"
                     >
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(log.id)}
                         onChange={() => toggleLogSelection(log.id)}
-                        className="mt-0.5 accent-indigo-500"
+                        className="mt-[3px] h-3.5 w-3.5 shrink-0 accent-accent"
                       />
-                      <span className="text-[var(--wp-text-secondary)]">
-                        <span className="mr-1.5 font-mono text-[10px] text-[var(--wp-subtle)]">
-                          {log.workdayDate}
-                        </span>
+                      <span className="text-fg-secondary">
+                        <span className="mr-1.5 font-mono text-[11px] text-fg-subtle">{log.workdayDate}</span>
                         {log.content}
                       </span>
                     </label>
@@ -429,128 +361,89 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                 )}
               </div>
 
-              <div>
-                <label className="block text-[11px] font-medium text-[var(--wp-muted)]">
-                  Pre-send preview (redact any sensitive details if needed):
-                </label>
-                <textarea
+              <Field label="Pre-send preview" hint="Redact any sensitive details before sending to the AI.">
+                <Textarea
                   rows={6}
                   value={preSendText}
                   onChange={(e) => setPreSendText(e.target.value)}
                   placeholder="Selected logs appear here..."
-                  className="mt-1.5 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-2.5 font-mono text-[11px] text-[var(--wp-text)] focus:border-indigo-500 focus:outline-none"
+                  className="font-mono text-xs leading-5"
                 />
-              </div>
+              </Field>
 
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={!aiReady || generating || !preSendText.trim()}
+                <Button
+                  variant="primary"
+                  icon={Sparkles}
+                  loading={generating}
+                  disabled={!aiReady || !preSendText.trim()}
                   onClick={() => void handleGenerateAi()}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-500 px-3 py-2 text-xs font-medium text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex-1"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
                   {generating ? "Summarizing..." : "Generate AI"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleGenerateOffline}
-                  className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-2 text-xs font-medium text-[var(--wp-text-secondary)] hover:bg-[var(--wp-hover)]"
-                >
-                  Offline Template
-                </button>
+                </Button>
+                <Button onClick={handleGenerateOffline}>Offline Template</Button>
               </div>
-            </section>
+            </Card>
 
-            {/* Right: Editable Output */}
-            <section className="flex flex-col space-y-3 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4 lg:col-span-7">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--wp-text)]">
-                  2. Edit &amp; Save Markdown Output
-                </h3>
-                {editingDocId && (
-                  <span className="font-mono text-[11px] text-indigo-500 dark:text-indigo-400">
-                    Editing #{editingDocId}
-                  </span>
-                )}
-              </div>
+            {/* Right: editable output */}
+            <Card className="flex flex-col gap-4 @[960px]:col-span-7">
+              <CardHeader
+                className="mb-0"
+                title="2. Edit & save Markdown output"
+                actions={editingDocId ? <Badge tone="accent">Editing #{editingDocId}</Badge> : undefined}
+              />
 
-              <input
-                type="text"
+              <Input
                 value={docTitle}
                 onChange={(e) => setDocTitle(e.target.value)}
                 placeholder={defaultDocTitle()}
-                className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs font-medium text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:border-indigo-500 focus:outline-none"
+                aria-label="Document title"
+                className="font-medium"
               />
 
-              <textarea
-                rows={13}
+              <Textarea
+                rows={14}
                 value={outputMd}
                 onChange={(e) => setOutputMd(e.target.value)}
                 placeholder="Your Standup or Brag summary appears here and can be edited directly..."
-                className="flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 font-mono text-xs leading-relaxed text-[var(--wp-text)] focus:border-indigo-500 focus:outline-none"
+                className="flex-1 font-mono text-[13px] leading-[21px]"
               />
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={!outputMd.trim()}
-                  onClick={() => void handleSave()}
-                  className="flex items-center gap-1.5 rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400 disabled:opacity-40"
-                >
-                  <Save className="h-3.5 w-3.5" />
+                <Button variant="primary" icon={Save} disabled={!outputMd.trim()} onClick={() => void handleSave()}>
                   {editingDocId ? "Update History" : "Save to History"}
-                </button>
-
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  icon={copied ? Check : Copy}
                   disabled={!outputMd.trim()}
                   onClick={() => void handleCopy()}
-                  className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)] disabled:opacity-40"
+                  className={copied ? "[&>svg]:text-success" : undefined}
                 >
-                  {copied ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
                   {copied ? "Copied" : "Copy Markdown"}
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!outputMd.trim()}
-                  onClick={handleDownloadMd}
-                  className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)] disabled:opacity-40"
-                >
-                  <Download className="h-3.5 w-3.5" />
+                </Button>
+                <Button icon={Download} disabled={!outputMd.trim()} onClick={handleDownloadMd}>
                   Export .md
-                </button>
+                </Button>
               </div>
-            </section>
+            </Card>
           </div>
 
-          {/* Saved Docs */}
-          <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--wp-muted)]">
-                Saved Standup &amp; Brag History
-              </h3>
-              <span className="font-mono text-[11px] text-[var(--wp-subtle)]">
-                {savedDocs.length} docs
-              </span>
-            </div>
+          {/* Saved docs */}
+          <Card>
+            <CardHeader
+              title="Saved Standup & Brag history"
+              actions={<span className="text-[13px] text-fg-muted tabular-nums">{savedDocs.length} docs</span>}
+            />
 
             {savedDocs.length === 0 ? (
-              <p className="mt-3 text-xs text-[var(--wp-subtle)]">
+              <p className="text-[13px] text-fg-subtle">
                 No saved summaries yet. Generate one and click &ldquo;Save to History&rdquo;.
               </p>
             ) : (
-              <div className="mt-3 divide-y divide-[var(--wp-border)]">
+              <ul className="-mx-2 space-y-0.5">
                 {savedDocs.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                  >
+                  <li key={doc.id} className="group flex items-center justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-hover">
                     <button
                       type="button"
                       onClick={() => {
@@ -561,31 +454,28 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                         setPeriodStart(doc.periodStart);
                         setPeriodEnd(doc.periodEnd);
                       }}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left hover:text-indigo-500 dark:hover:text-indigo-300"
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     >
-                      <FileText className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" />
+                      <FileText className="h-4 w-4 shrink-0 text-accent" />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-medium text-[var(--wp-text)]">
-                          {doc.title}
-                        </div>
-                        <div className="font-mono text-[10px] text-[var(--wp-subtle)]">
-                          {doc.kind.toUpperCase()} · {doc.periodStart} to {doc.periodEnd}
+                        <div className="truncate text-sm font-medium text-fg">{doc.title}</div>
+                        <div className="text-xs text-fg-subtle">
+                          {doc.kind === "brag" ? "Brag" : "Standup"} · {doc.periodStart} to {doc.periodEnd}
                         </div>
                       </div>
                     </button>
-                    <button
-                      type="button"
+                    <IconButton
+                      icon={Trash2}
+                      label="Delete"
+                      size="sm"
                       onClick={() => void deleteStandupBrag(doc.id)}
-                      className="rounded p-1 text-[var(--wp-subtle)] hover:text-red-500"
-                      title="Delete"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                      className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-danger"
+                    />
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </section>
+          </Card>
         </>
       )}
     </div>

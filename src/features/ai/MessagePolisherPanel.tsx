@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Check, Copy, Sparkles } from "lucide-react";
+import { Banner, Button, Card, CardHeader, SegmentedControl, Textarea } from "../../components/ui";
 import { isAiProviderReady } from "../../lib/aiStatus";
+import { cn } from "../../lib/cn";
 import { polishMessage } from "../../lib/tauri";
 import type { AppSettings } from "../../lib/types";
 
@@ -53,116 +55,98 @@ export function MessagePolisherPanel({
 
   return (
     <div className="space-y-4">
-      {error && (
-        <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
-          {error}
-        </div>
-      )}
+      {error && <Banner tone="danger">{error}</Banner>}
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        <section className="space-y-3 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4 lg:col-span-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--wp-text)]">
-              Rough Draft (Slack / Teams / Email)
-            </h3>
-            <div className="flex gap-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setLang("en")}
-                className={`rounded px-2 py-0.5 ${
-                  lang === "en" ? "bg-indigo-500 text-white" : "text-[var(--wp-muted)]"
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang("id")}
-                className={`rounded px-2 py-0.5 ${
-                  lang === "id" ? "bg-indigo-500 text-white" : "text-[var(--wp-muted)]"
-                }`}
-              >
-                ID
-              </button>
-            </div>
-          </div>
+      <div className="grid gap-5 @[960px]:grid-cols-12">
+        <Card className="flex flex-col gap-4 @[960px]:col-span-6">
+          <CardHeader
+            className="mb-0"
+            title="Rough draft"
+            description="Slack, Teams or email"
+            actions={
+              <SegmentedControl
+                ariaLabel="Output language"
+                size="sm"
+                value={lang}
+                onChange={setLang}
+                options={[
+                  { value: "en", label: "EN" },
+                  { value: "id", label: "ID" },
+                ]}
+              />
+            }
+          />
 
-          <textarea
+          <Textarea
             rows={8}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Write a rough draft... (e.g. hey staging API is still failing, what happens to tomorrow's release?)"
-            className="w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 text-xs leading-relaxed text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:border-indigo-500 focus:outline-none"
           />
 
-          <div className="grid grid-cols-2 gap-2">
-            {TONES.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTone(t.id)}
-                className={`rounded-lg border p-2 text-left transition ${
-                  tone === t.id
-                    ? "border-indigo-500/60 bg-indigo-500/15"
-                    : "border-[var(--wp-border)] bg-[var(--wp-surface)] hover:border-[var(--wp-border-strong)]"
-                }`}
-              >
-                <div className="text-xs font-medium text-[var(--wp-text)]">{t.label}</div>
-                <div className="text-[10px] text-[var(--wp-muted)]">{t.desc}</div>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tone">
+            {TONES.map((t) => {
+              const active = tone === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setTone(t.id)}
+                  className={cn(
+                    "rounded-control border p-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active ? "border-accent bg-accent-soft" : "border-border hover:border-border-strong hover:bg-hover",
+                  )}
+                >
+                  <div className="text-[13px] font-medium text-fg">{t.label}</div>
+                  <div className="text-xs text-fg-muted">{t.desc}</div>
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={!aiReady || loading || !draft.trim()}
+            <Button
+              variant="primary"
+              icon={Sparkles}
+              loading={loading}
+              disabled={!aiReady || !draft.trim()}
               onClick={() => void handlePolish()}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-500 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex-1"
             >
-              <Sparkles className="h-3.5 w-3.5" />
               {loading ? "Polishing..." : "Polish Message"}
-            </button>
-            {!aiReady && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
+            </Button>
+            {!aiReady && <Button onClick={onOpenSettings}>Setup AI</Button>}
+          </div>
+        </Card>
+
+        <Card className="flex flex-col gap-4 @[960px]:col-span-6">
+          <CardHeader
+            className="mb-0"
+            title="Send-ready output"
+            description="Editable before you send"
+            actions={
+              <Button
+                size="sm"
+                icon={copied ? Check : Copy}
+                disabled={!output.trim()}
+                onClick={() => void handleCopy()}
+                className={copied ? "[&>svg]:text-success" : undefined}
               >
-                Setup AI
-              </button>
-            )}
-          </div>
-        </section>
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            }
+          />
 
-        <section className="flex flex-col space-y-3 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4 lg:col-span-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--wp-text)]">
-              Send-Ready Output (Editable)
-            </h3>
-            <button
-              type="button"
-              disabled={!output.trim()}
-              onClick={() => void handleCopy()}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)] disabled:opacity-40"
-            >
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-500" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-
-          <textarea
-            rows={13}
+          <Textarea
+            rows={14}
             value={output}
             onChange={(e) => setOutput(e.target.value)}
             placeholder="Your polished message will appear here so you can review and adjust it before sending..."
-            className="flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 text-xs leading-relaxed text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:border-indigo-500 focus:outline-none"
+            className="flex-1"
           />
-        </section>
+        </Card>
       </div>
     </div>
   );
