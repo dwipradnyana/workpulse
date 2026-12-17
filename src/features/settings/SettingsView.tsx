@@ -1,20 +1,18 @@
 import { useEffect, useState } from "react";
+import { AlertTriangle, Bell, CheckCircle2, Database, Download, Monitor, Moon, Sun, Upload } from "lucide-react";
 import {
-  AlertTriangle,
-  Bell,
-  CheckCircle2,
-  Database,
-  Download,
-  KeyRound,
-  Keyboard,
-  Monitor,
-  Moon,
-  Palette,
-  ShieldAlert,
-  Sun,
-  Timer,
-  Upload,
-} from "lucide-react";
+  Badge,
+  Banner,
+  Button,
+  Card,
+  CardHeader,
+  Field,
+  FilterChip,
+  Input,
+  SegmentedControl,
+  Select,
+  Switch,
+} from "../../components/ui";
 import {
   deleteAiApiKey,
   exportDbBackup,
@@ -288,530 +286,359 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     }
   };
 
+  const sectionTitle = "mb-3 text-[13px] font-medium text-fg-muted";
+  const inlineMsg = (msg: string | null) =>
+    msg ? <span className="text-[13px] text-success">{msg}</span> : null;
+
   return (
-    <div className="space-y-5">
-      {error && (
-        <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
-          {error}
-        </div>
-      )}
+    <div className="space-y-8">
+      {error && <Banner tone="danger">{error}</Banner>}
 
-      {/* Appearance Theme */}
-      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Palette className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+      {/* Appearance */}
+      <section>
+        <h2 className={sectionTitle}>Appearance</h2>
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-[var(--wp-text)]">Appearance Theme</h2>
-              <p className="text-xs text-[var(--wp-muted)]">
-                Choose Dark, Light, or follow your Windows theme automatically.
-              </p>
+              <div className="text-sm font-medium text-fg">Theme</div>
+              <p className="text-[13px] text-fg-muted">Choose Dark, Light, or follow your Windows theme automatically.</p>
             </div>
+            <SegmentedControl
+              ariaLabel="Theme"
+              value={theme}
+              onChange={(next) => void handleSelectTheme(next)}
+              options={THEME_OPTIONS.map(({ id, label, icon }) => ({ value: id, label, icon }))}
+            />
           </div>
-
-          <div className="flex items-center gap-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-1 text-xs">
-            {THEME_OPTIONS.map(({ id, label, icon: Icon }) => {
-              const active = theme === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => void handleSelectTheme(id)}
-                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${
-                    active
-                      ? "bg-indigo-500 text-white"
-                      : "text-[var(--wp-muted)] hover:text-[var(--wp-text)]"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        </Card>
       </section>
 
-      {/* Multi-Provider AI + Privacy Disclosure */}
-      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-            <h2 className="text-sm font-semibold text-[var(--wp-text)]">
-              Free AI Provider &amp; Privacy
-            </h2>
-          </div>
-          <div className="flex items-center gap-2 text-[11px]">
-            <span
-              className={`rounded-full px-2.5 py-0.5 font-medium ${
-                settings?.hasGroqKey
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                  : "bg-[var(--wp-surface)] text-[var(--wp-subtle)]"
-              }`}
-            >
-              Groq Key: {settings?.hasGroqKey ? "Saved" : "Empty"}
-            </span>
-            <span
-              className={`rounded-full px-2.5 py-0.5 font-medium ${
-                settings?.hasGeminiKey
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                  : "bg-[var(--wp-surface)] text-[var(--wp-subtle)]"
-              }`}
-            >
-              Gemini Key: {settings?.hasGeminiKey ? "Saved" : "Empty"}
-            </span>
-          </div>
-        </div>
+      {/* AI provider */}
+      <section>
+        <h2 className={sectionTitle}>AI Provider</h2>
+        <Card>
+          <CardHeader
+            title="Free AI Provider & Privacy"
+            actions={
+              <>
+                <Badge tone={settings?.hasGroqKey ? "success" : "neutral"}>
+                  Groq Key: {settings?.hasGroqKey ? "Saved" : "Empty"}
+                </Badge>
+                <Badge tone={settings?.hasGeminiKey ? "success" : "neutral"}>
+                  Gemini Key: {settings?.hasGeminiKey ? "Saved" : "Empty"}
+                </Badge>
+              </>
+            }
+          />
 
-        <form onSubmit={(e) => void handleSaveAiConfig(e)} className="mt-4 space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs">
-              <span className="text-[var(--wp-muted)]">Active Provider</span>
-              <select
-                value={aiProvider}
-                onChange={(e) => setAiProvider(e.target.value as AiProviderKind)}
-                className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
-              >
-                <option value="none">Off (100% Offline / Templates)</option>
-                <option value="groq">Groq Free API (BYOK — Recommended Cloud)</option>
-                <option value="gemini">Google Gemini Free API (BYOK)</option>
-                <option value="ollama">Local Ollama (Opt-in · ≥ 16 GB RAM recommended)</option>
-              </select>
-            </label>
+          <form onSubmit={(e) => void handleSaveAiConfig(e)} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Active Provider">
+                <Select value={aiProvider} onChange={(e) => setAiProvider(e.target.value as AiProviderKind)}>
+                  <option value="none">Off (100% Offline / Templates)</option>
+                  <option value="groq">Groq Free API (BYOK — Recommended Cloud)</option>
+                  <option value="gemini">Google Gemini Free API (BYOK)</option>
+                  <option value="ollama">Local Ollama (Opt-in · ≥ 16 GB RAM recommended)</option>
+                </Select>
+              </Field>
 
-            {aiProvider === "groq" && (
-              <label className="block text-xs">
-                <span className="text-[var(--wp-muted)]">Groq Model</span>
-                <select
-                  value={groqModel}
-                  onChange={(e) => setGroqModel(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)]"
-                >
-                  {GROQ_MODELS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+              {aiProvider === "groq" && (
+                <Field label="Groq Model">
+                  <Select value={groqModel} onChange={(e) => setGroqModel(e.target.value)} className="font-mono text-[13px]">
+                    {GROQ_MODELS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
 
-            {aiProvider === "gemini" && (
-              <label className="block text-xs">
-                <span className="text-[var(--wp-muted)]">Gemini Model</span>
-                <select
-                  value={geminiModel}
-                  onChange={(e) => setGeminiModel(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)]"
-                >
-                  {GEMINI_MODELS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+              {aiProvider === "gemini" && (
+                <Field label="Gemini Model">
+                  <Select value={geminiModel} onChange={(e) => setGeminiModel(e.target.value)} className="font-mono text-[13px]">
+                    {GEMINI_MODELS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+
+              {aiProvider === "ollama" && (
+                <Field label="Local Ollama Model">
+                  <Input
+                    value={ollamaModel}
+                    onChange={(e) => setOllamaModel(e.target.value)}
+                    placeholder="qwen2.5:3b"
+                    className="font-mono text-[13px]"
+                  />
+                </Field>
+              )}
+            </div>
 
             {aiProvider === "ollama" && (
-              <label className="block text-xs">
-                <span className="text-[var(--wp-muted)]">Local Ollama Model</span>
-                <input
-                  type="text"
-                  value={ollamaModel}
-                  onChange={(e) => setOllamaModel(e.target.value)}
-                  placeholder="qwen2.5:3b"
-                  className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)]"
-                />
-              </label>
+              <>
+                <Field label="Ollama Endpoint URL">
+                  <Input
+                    value={ollamaUrl}
+                    onChange={(e) => setOllamaUrl(e.target.value)}
+                    placeholder="http://localhost:11434"
+                    className="font-mono text-[13px]"
+                  />
+                </Field>
+                <Banner tone="success">
+                  <strong className="font-semibold">100% Offline &amp; Private:</strong> Data never leaves your PC. Note: 3B
+                  models require ~2.5–4 GB RAM while loaded (16 GB+ RAM recommended).
+                </Banner>
+              </>
             )}
-          </div>
 
-          {aiProvider === "ollama" && (
-            <div className="space-y-2">
-              <label className="block text-xs">
-                <span className="text-[var(--wp-muted)]">Ollama Endpoint URL</span>
-                <input
-                  type="text"
-                  value={ollamaUrl}
-                  onChange={(e) => setOllamaUrl(e.target.value)}
-                  placeholder="http://localhost:11434"
-                  className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)]"
-                />
-              </label>
-              <p className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-200">
-                <strong>100% Offline &amp; Private:</strong> Data never leaves your PC. Note: 3B
-                models require ~2.5–4 GB RAM while loaded (16 GB+ RAM recommended).
-              </p>
+            {(aiProvider === "groq" || aiProvider === "gemini") && (
+              <>
+                <Banner tone="warning">
+                  <div className="font-semibold text-fg">
+                    Work Data Privacy Notice ({aiProvider === "gemini" ? "Gemini Free Tier" : "Groq Free Tier"})
+                  </div>
+                  {aiProvider === "gemini" ? (
+                    <p className="mt-1">
+                      Google Gemini&apos;s unpaid free tier (outside EEA/UK/CH) allows Google to use submitted prompts and
+                      responses for product improvement, model training, and human review.{" "}
+                      <strong className="font-semibold">Do not send confidential company or client data</strong> on the
+                      Gemini free tier.
+                    </p>
+                  ) : (
+                    <p className="mt-1">
+                      Groq&apos;s standard terms prohibit training models on API customer data, though temporary
+                      operational logging may apply. Always avoid sending credentials, passwords, or confidential client
+                      secrets.
+                    </p>
+                  )}
+                </Banner>
+
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm text-fg-secondary">
+                  <input
+                    type="checkbox"
+                    checked={aiPrivacyAck}
+                    onChange={(e) => setAiPrivacyAck(e.target.checked)}
+                    className="mt-1 h-3.5 w-3.5 shrink-0 accent-accent"
+                  />
+                  <span>
+                    I understand this cloud provider&apos;s privacy terms and will review/redact sensitive details before
+                    sending text.
+                  </span>
+                </label>
+              </>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit" variant="primary">
+                Save AI Configuration
+              </Button>
+              {aiProvider !== "none" && <Button onClick={() => void handleTestAi()}>Test Connection</Button>}
+              {inlineMsg(aiMsg)}
             </div>
-          )}
+          </form>
 
           {(aiProvider === "groq" || aiProvider === "gemini") && (
-            <>
-              <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-100">
-                <div className="flex items-start gap-2">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <div className="space-y-1 leading-relaxed">
-                    <div className="font-semibold text-amber-800 dark:text-amber-200">
-                      Work Data Privacy Notice (
-                      {aiProvider === "gemini" ? "Gemini Free Tier" : "Groq Free Tier"})
-                    </div>
-                    {aiProvider === "gemini" ? (
-                      <p>
-                        Google Gemini&apos;s unpaid free tier (outside EEA/UK/CH) allows Google to
-                        use submitted prompts and responses for product improvement, model training,
-                        and human review. <strong>Do not send confidential company or client
-                        data</strong> on the Gemini free tier.
-                      </p>
-                    ) : (
-                      <p>
-                        Groq&apos;s standard terms prohibit training models on API customer data,
-                        though temporary operational logging may apply. Always avoid sending
-                        credentials, passwords, or confidential client secrets.
-                      </p>
-                    )}
+            <div className="mt-5 border-t border-border pt-5">
+              <Field label="API key">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-[240px] flex-1">
+                    <Input
+                      type="password"
+                      value={apiKeyInput}
+                      onChange={(e) => setApiKeyInput(e.target.value)}
+                      aria-label="API key"
+                      placeholder={
+                        hasActiveCloudKey
+                          ? `•••••••••••• (${activeCloudProvider.toUpperCase()} key saved — enter new key to replace)`
+                          : `Paste ${activeCloudProvider.toUpperCase()} API key...`
+                      }
+                      className="font-mono text-[13px]"
+                    />
                   </div>
+                  <Button onClick={() => void handleSaveApiKey()}>Save Key ({activeCloudProvider})</Button>
+                  {hasActiveCloudKey && (
+                    <Button variant="danger" onClick={() => void handleDeleteApiKey()}>
+                      Remove Key
+                    </Button>
+                  )}
                 </div>
-              </div>
-
-              <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--wp-text-secondary)]">
-                <input
-                  type="checkbox"
-                  checked={aiPrivacyAck}
-                  onChange={(e) => setAiPrivacyAck(e.target.checked)}
-                  className="mt-0.5 accent-indigo-500"
-                />
-                <span>
-                  I understand this cloud provider&apos;s privacy terms and will review/redact
-                  sensitive details before sending text.
-                </span>
-              </label>
-            </>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              type="submit"
-              className="rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400"
-            >
-              Save AI Configuration
-            </button>
-            {aiProvider !== "none" && (
-              <button
-                type="button"
-                onClick={() => void handleTestAi()}
-                className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
-              >
-                Test Connection
-              </button>
-            )}
-            {aiMsg && (
-              <span className="text-xs text-emerald-600 dark:text-emerald-400">{aiMsg}</span>
-            )}
-          </div>
-        </form>
-
-        {(aiProvider === "groq" || aiProvider === "gemini") && (
-          <div className="mt-4 border-t border-[var(--wp-border)] pt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="password"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder={
-                  hasActiveCloudKey
-                    ? `•••••••••••• (${activeCloudProvider.toUpperCase()} key saved — enter new key to replace)`
-                    : `Paste ${activeCloudProvider.toUpperCase()} API key...`
-                }
-                className="min-w-[240px] flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)] placeholder-[var(--wp-subtle)]"
-              />
-              <button
-                type="button"
-                onClick={() => void handleSaveApiKey()}
-                className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs font-medium text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
-              >
-                Save Key ({activeCloudProvider})
-              </button>
-              {hasActiveCloudKey && (
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteApiKey()}
-                  className="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 text-xs text-red-700 hover:bg-red-500/20 dark:text-red-300"
-                >
-                  Remove Key
-                </button>
-              )}
+              </Field>
             </div>
-          </div>
-        )}
-      </section>
-
-      {/* Focus Timer, Idle & Micro-Habit Nudges */}
-      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
-        <div className="flex items-center gap-2">
-          <Timer className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-          <h2 className="text-sm font-semibold text-[var(--wp-text)]">
-            Focus Timer, Idle &amp; Micro-Habit Nudges (Optional)
-          </h2>
-        </div>
-
-        <form onSubmit={(e) => void handleSaveFocus(e)} className="mt-4 space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs">
-              <span className="text-[var(--wp-muted)]">Default Focus Duration (minutes)</span>
-              <input
-                type="number"
-                min={5}
-                max={180}
-                value={focusMinutes}
-                onChange={(e) => setFocusMinutes(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
-              />
-            </label>
-            <label className="block text-xs">
-              <span className="text-[var(--wp-muted)]">
-                Idle Auto-Pause Threshold (minutes, 0 = off)
-              </span>
-              <input
-                type="number"
-                min={0}
-                max={60}
-                value={idleThresholdMinutes}
-                onChange={(e) => setIdleThresholdMinutes(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
-              />
-            </label>
-          </div>
-
-          <div className="grid gap-2 pt-1 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 text-xs text-[var(--wp-text-secondary)]">
-              <input
-                type="checkbox"
-                checked={eyeRestEnabled}
-                onChange={(e) => setEyeRestEnabled(e.target.checked)}
-                className="accent-indigo-500"
-              />
-              <div>
-                <div className="font-medium text-[var(--wp-text)]">20-20-20 Eye Rest</div>
-                <div className="text-[11px] text-[var(--wp-subtle)]">
-                  Gentle reminder every 20 minutes of focus
-                </div>
-              </div>
-            </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 text-xs text-[var(--wp-text-secondary)]">
-              <input
-                type="checkbox"
-                checked={waterReminderEnabled}
-                onChange={(e) => setWaterReminderEnabled(e.target.checked)}
-                className="accent-indigo-500"
-              />
-              <div>
-                <div className="font-medium text-[var(--wp-text)]">Hydration Reminder</div>
-                <div className="text-[11px] text-[var(--wp-subtle)]">
-                  Subtle notification every 60 minutes of focus
-                </div>
-              </div>
-            </label>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="submit"
-              className="rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400"
-            >
-              Save Focus Settings
-            </button>
-            {focusMsg && (
-              <span className="text-xs text-emerald-600 dark:text-emerald-400">{focusMsg}</span>
-            )}
-          </div>
-        </form>
-      </section>
-
-      {/* Workday & Cutoff */}
-      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
-        <h2 className="text-sm font-semibold text-[var(--wp-text)]">
-          Workday Schedule &amp; Cutoff
-        </h2>
-        <p className="mt-1 text-xs text-[var(--wp-muted)]">
-          Logs created after midnight but before the cutoff hour remain attached to the current
-          workday.
-        </p>
-
-        <form onSubmit={(e) => void handleSaveWorkday(e)} className="mt-4 grid gap-3 sm:grid-cols-4">
-          <label className="block text-xs">
-            <span className="text-[var(--wp-muted)]">Work Start</span>
-            <input
-              type="time"
-              value={workStart}
-              onChange={(e) => setWorkStart(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
-            />
-          </label>
-          <label className="block text-xs">
-            <span className="text-[var(--wp-muted)]">Work End</span>
-            <input
-              type="time"
-              value={workEnd}
-              onChange={(e) => setWorkEnd(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
-            />
-          </label>
-          <label className="block text-xs">
-            <span className="text-[var(--wp-muted)]">Workday Cutoff</span>
-            <input
-              type="time"
-              value={cutoffHour}
-              onChange={(e) => setCutoffHour(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
-            />
-          </label>
-          <label className="block text-xs">
-            <span className="text-[var(--wp-muted)]">Shutdown Reminder</span>
-            <input
-              type="time"
-              value={shutdownTime}
-              onChange={(e) => setShutdownTime(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)]"
-            />
-          </label>
-
-          <div className="sm:col-span-4">
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--wp-text-secondary)]">
-              <input
-                type="checkbox"
-                checked={autostart}
-                onChange={(e) => void handleToggleAutostart(e.target.checked)}
-                className="accent-indigo-500"
-              />
-              <span>Launch on Windows Startup (stays ready in System Tray)</span>
-            </label>
-          </div>
-
-          <div className="flex items-center gap-3 sm:col-span-4">
-            <button
-              type="submit"
-              className="rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-400"
-            >
-              Save Schedule
-            </button>
-            {saveMsg && (
-              <span className="text-xs text-emerald-600 dark:text-emerald-400">{saveMsg}</span>
-            )}
-          </div>
-        </form>
-      </section>
-
-      {/* Global Shortcut */}
-      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Keyboard className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-            <h2 className="text-sm font-semibold text-[var(--wp-text)]">
-              Quick-Capture Global Shortcut
-            </h2>
-          </div>
-          {settings && (
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                settings.hotkeyStatus.registered
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
-              }`}
-            >
-              {settings.hotkeyStatus.registered ? (
-                <>
-                  <CheckCircle2 className="h-3 w-3" /> Active
-                </>
-              ) : (
-                <>
-                  <AlertTriangle className="h-3 w-3" /> Conflict
-                </>
-              )}
-            </span>
           )}
-        </div>
+        </Card>
+      </section>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {HOTKEY_PRESETS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => void handleApplyHotkey(preset)}
-              className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition ${
-                settings?.hotkey === preset
-                  ? "border-indigo-500/60 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
-                  : "border-[var(--wp-border)] bg-[var(--wp-surface)] text-[var(--wp-text-secondary)] hover:border-[var(--wp-border-strong)]"
-              }`}
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
+      {/* Notifications & focus */}
+      <section>
+        <h2 className={sectionTitle}>Notifications &amp; Focus</h2>
+        <Card>
+          <CardHeader title="Focus Timer, Idle & Micro-Habit Nudges" description="Optional" />
+          <form onSubmit={(e) => void handleSaveFocus(e)} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Default Focus Duration (minutes)">
+                <Input
+                  type="number"
+                  min={5}
+                  max={180}
+                  value={focusMinutes}
+                  onChange={(e) => setFocusMinutes(Number(e.target.value))}
+                />
+              </Field>
+              <Field label="Idle Auto-Pause Threshold (minutes, 0 = off)">
+                <Input
+                  type="number"
+                  min={0}
+                  max={60}
+                  value={idleThresholdMinutes}
+                  onChange={(e) => setIdleThresholdMinutes(Number(e.target.value))}
+                />
+              </Field>
+            </div>
 
-        <div className="mt-3 flex items-center gap-2">
-          <input
-            type="text"
-            value={hotkeyInput}
-            onChange={(e) => setHotkeyInput(e.target.value)}
-            className="w-56 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 font-mono text-xs text-[var(--wp-text)] focus:border-indigo-500 focus:outline-none"
+            <div className="divide-y divide-border rounded-control border border-border">
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <div>
+                  <div className="text-sm font-medium text-fg">20-20-20 Eye Rest</div>
+                  <div className="text-[13px] text-fg-muted">Gentle reminder every 20 minutes of focus</div>
+                </div>
+                <Switch checked={eyeRestEnabled} onCheckedChange={setEyeRestEnabled} />
+              </div>
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <div>
+                  <div className="text-sm font-medium text-fg">Hydration Reminder</div>
+                  <div className="text-[13px] text-fg-muted">Subtle notification every 60 minutes of focus</div>
+                </div>
+                <Switch checked={waterReminderEnabled} onCheckedChange={setWaterReminderEnabled} />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Button type="submit" variant="primary">
+                Save Focus Settings
+              </Button>
+              {inlineMsg(focusMsg)}
+            </div>
+          </form>
+        </Card>
+      </section>
+
+      {/* Workday */}
+      <section>
+        <h2 className={sectionTitle}>Workday</h2>
+        <Card>
+          <CardHeader
+            title="Workday Schedule & Cutoff"
+            description="Logs created after midnight but before the cutoff hour remain attached to the current workday."
           />
-          <button
-            type="button"
-            onClick={() => void handleApplyHotkey(hotkeyInput)}
-            className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs font-medium text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
-          >
-            Apply Shortcut
-          </button>
-          {hotkeyMsg && (
-            <span className="text-xs text-emerald-600 dark:text-emerald-400">{hotkeyMsg}</span>
-          )}
-        </div>
+          <form onSubmit={(e) => void handleSaveWorkday(e)} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-4">
+              <Field label="Work Start">
+                <Input type="time" value={workStart} onChange={(e) => setWorkStart(e.target.value)} />
+              </Field>
+              <Field label="Work End">
+                <Input type="time" value={workEnd} onChange={(e) => setWorkEnd(e.target.value)} />
+              </Field>
+              <Field label="Workday Cutoff">
+                <Input type="time" value={cutoffHour} onChange={(e) => setCutoffHour(e.target.value)} />
+              </Field>
+              <Field label="Shutdown Reminder">
+                <Input type="time" value={shutdownTime} onChange={(e) => setShutdownTime(e.target.value)} />
+              </Field>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button type="submit" variant="primary">
+                Save Schedule
+              </Button>
+              {inlineMsg(saveMsg)}
+            </div>
+          </form>
+        </Card>
       </section>
 
-      {/* Backup, Restore & Diagnostics */}
-      <section className="space-y-3 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-[var(--wp-text)]">
-            <Database className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
-            <span>SQLite Local DB</span>
-            <span className="font-mono text-[11px] text-[var(--wp-subtle)]">
-              {health?.dbPath ?? "..."}
-            </span>
+      {/* Shortcuts & startup */}
+      <section>
+        <h2 className={sectionTitle}>Shortcuts &amp; Startup</h2>
+        <Card>
+          <CardHeader
+            title="Quick-Capture Global Shortcut"
+            actions={
+              settings ? (
+                settings.hotkeyStatus.registered ? (
+                  <Badge tone="success">
+                    <CheckCircle2 className="h-3 w-3" /> Active
+                  </Badge>
+                ) : (
+                  <Badge tone="warning">
+                    <AlertTriangle className="h-3 w-3" /> Conflict
+                  </Badge>
+                )
+              ) : undefined
+            }
+          />
+
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Shortcut presets">
+            {HOTKEY_PRESETS.map((preset) => (
+              <FilterChip
+                key={preset}
+                active={settings?.hotkey === preset}
+                onClick={() => void handleApplyHotkey(preset)}
+                className="font-mono text-xs"
+              >
+                {preset}
+              </FilterChip>
+            ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleExportBackup()}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
-            >
-              <Download className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="w-56">
+              <Input
+                value={hotkeyInput}
+                onChange={(e) => setHotkeyInput(e.target.value)}
+                aria-label="Custom shortcut"
+                className="font-mono text-[13px]"
+              />
+            </div>
+            <Button onClick={() => void handleApplyHotkey(hotkeyInput)}>Apply Shortcut</Button>
+            {inlineMsg(hotkeyMsg)}
+          </div>
+
+          <div className="mt-5 flex items-center justify-between gap-4 border-t border-border pt-5">
+            <div>
+              <div className="text-sm font-medium text-fg">Launch on Windows Startup</div>
+              <div className="text-[13px] text-fg-muted">Stays ready in the System Tray</div>
+            </div>
+            <Switch checked={autostart} onCheckedChange={(next) => void handleToggleAutostart(next)} />
+          </div>
+        </Card>
+      </section>
+
+      {/* Data & backup */}
+      <section>
+        <h2 className={sectionTitle}>Data &amp; Backup</h2>
+        <Card>
+          <div className="flex items-center gap-2 text-sm font-medium text-fg">
+            <Database className="h-4 w-4 text-success" />
+            SQLite Local DB
+          </div>
+          <div className="mt-1 truncate font-mono text-xs text-fg-subtle">{health?.dbPath ?? "..."}</div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button icon={Download} onClick={() => void handleExportBackup()}>
               Backup Database (.db)
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleRestoreBackup()}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
-            >
-              <Upload className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+            </Button>
+            <Button icon={Upload} onClick={() => void handleRestoreBackup()}>
               Restore Backup
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleTestNotification()}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs text-[var(--wp-text)] hover:bg-[var(--wp-hover)]"
-            >
-              <Bell className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+            </Button>
+            <Button icon={Bell} onClick={() => void handleTestNotification()}>
               Test Notification
-            </button>
+            </Button>
           </div>
-        </div>
-        {(backupMsg || notifyMsg) && (
-          <div className="text-xs text-emerald-600 dark:text-emerald-400">
-            {backupMsg ?? notifyMsg}
-          </div>
-        )}
+          {(backupMsg || notifyMsg) && <div className="mt-3">{inlineMsg(backupMsg ?? notifyMsg)}</div>}
+        </Card>
       </section>
     </div>
   );
