@@ -1,17 +1,10 @@
 import { useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  BookOpen,
-  Calendar,
-  FileText,
-  History,
-  Monitor,
-  Moon,
-  Settings,
-  Sparkles,
-  Sun,
-  Zap,
-} from "lucide-react";
+import { Zap } from "lucide-react";
+import { AppShell } from "../components/shell/AppShell";
+import { NAV_ITEMS, Sidebar } from "../components/shell/Sidebar";
+import { TopBar } from "../components/shell/TopBar";
+import { useSidebar } from "../components/shell/useSidebar";
+import { Banner, Button, Kbd, TooltipProvider } from "../components/ui";
 import { AiAssistantView } from "../features/ai/AiAssistantView";
 import { FocusPill } from "../features/focus/FocusPill";
 import { FocusRecoveryModal } from "../features/focus/FocusRecoveryModal";
@@ -21,7 +14,6 @@ import { ObsidianSyncView } from "../features/obsidian/ObsidianSyncView";
 import { SettingsView } from "../features/settings/SettingsView";
 import { ShutdownRitualModal } from "../features/shutdown/ShutdownRitualModal";
 import { TodayView } from "../features/today/TodayView";
-import { getAiProviderLabel, isAiProviderReady } from "../lib/aiStatus";
 import {
   consumeShutdownPrompt,
   getFocusState,
@@ -37,14 +29,15 @@ import { formatWorkdayLabel } from "../lib/tags";
 import { applyTheme } from "../lib/theme";
 import type { AppSettings, CockpitTab, FocusSnapshot, ThemeMode } from "../lib/types";
 
-const NAV_ITEMS: { id: CockpitTab; label: string; icon: typeof Calendar }[] = [
-  { id: "today", label: "Today Cockpit", icon: Calendar },
-  { id: "ai", label: "AI Standup & Brag", icon: Sparkles },
-  { id: "meetings", label: "Meeting Notes", icon: FileText },
-  { id: "history", label: "History & Search", icon: History },
-  { id: "obsidian", label: "Obsidian Sync", icon: BookOpen },
-  { id: "settings", label: "Settings", icon: Settings },
-];
+const PAGE_DESCRIPTIONS: Record<Exclude<CockpitTab, "today">, string> = {
+  ai: "Turn your logs into a standup, a brag doc, or a polished message",
+  meetings: "Summarize raw meeting notes into decisions and action items",
+  history: "Search everything you've logged",
+  obsidian: "Export your workdays to your Obsidian vault",
+  settings: "Appearance, AI provider, workday and data",
+};
+
+const WIDE_TABS: CockpitTab[] = ["today", "ai", "meetings"];
 
 const INITIAL_FOCUS: FocusSnapshot = {
   sessionId: null,
@@ -58,12 +51,6 @@ const INITIAL_FOCUS: FocusSnapshot = {
   pendingRecovery: null,
 };
 
-const NEXT_THEME: Record<ThemeMode, ThemeMode> = {
-  dark: "light",
-  light: "system",
-  system: "dark",
-};
-
 export function MainCockpit() {
   const [activeTab, setActiveTab] = useState<CockpitTab>("today");
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -73,6 +60,7 @@ export function MainCockpit() {
   const [shutdownDate, setShutdownDate] = useState<string | undefined>(undefined);
   const [toastBanner, setToastBanner] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const sidebar = useSidebar();
 
   const loadSettings = () => {
     void getSettings().then((s) => {
@@ -129,9 +117,7 @@ export function MainCockpit() {
     };
   }, []);
 
-  const handleCycleTheme = async () => {
-    const current: ThemeMode = settings?.theme ?? "dark";
-    const next = NEXT_THEME[current];
+  const handleThemeChange = async (next: ThemeMode) => {
     applyTheme(next);
     try {
       const updated = await updateSettings({ theme: next });
@@ -142,8 +128,6 @@ export function MainCockpit() {
   };
 
   const currentTheme: ThemeMode = settings?.theme ?? "dark";
-  const ThemeIcon =
-    currentTheme === "light" ? Sun : currentTheme === "system" ? Monitor : Moon;
 
   const dateSubtitle = workdayDate
     ? formatWorkdayLabel(workdayDate)
@@ -153,10 +137,54 @@ export function MainCockpit() {
         month: "short",
       }).format(new Date());
 
-  const aiReady = isAiProviderReady(settings);
+  const openShutdown = () => {
+    setShutdownDate(workdayDate || undefined);
+    setShutdownOpen(true);
+  };
+
+  const pageTitle =
+    activeTab === "today"
+      ? dateSubtitle
+      : activeTab === "settings"
+        ? "Settings"
+        : NAV_ITEMS.find((item) => item.id === activeTab)?.label;
+
+  const pageSubtitle =
+    activeTab === "today"
+      ? `Workday ${settings?.workStart ?? "09:00"} – ${settings?.workEnd ?? "17:30"} · Cutoff ${
+          settings?.workdayCutoffHour ?? "04:00"
+        }`
+      : PAGE_DESCRIPTIONS[activeTab];
+
+  const banners = (
+    <>
+      {settings && isTauriRuntime() && !settings.hotkeyStatus.registered && (
+        <Banner
+          tone="warning"
+          action={
+            <Button size="sm" onClick={() => setActiveTab("settings")}>
+              Change in Settings
+            </Button>
+          }
+        >
+          {settings.hotkeyStatus.error ?? `Shortcut ${settings.hotkey} conflicts with another app.`}
+        </Banner>
+      )}
+      {toastBanner && (
+        <Banner tone="success" onDismiss={() => setToastBanner(null)}>
+          {toastBanner}
+        </Banner>
+      )}
+      {bannerError && (
+        <Banner tone="danger" onDismiss={() => setBannerError(null)}>
+          {bannerError}
+        </Banner>
+      )}
+    </>
+  );
 
   return (
-    <div className="flex h-screen bg-[var(--wp-bg)] text-[var(--wp-text)]">
+    <TooltipProvider>
       {focusState.pendingRecovery && (
         <FocusRecoveryModal
           recovery={focusState.pendingRecovery}
@@ -177,183 +205,56 @@ export function MainCockpit() {
         />
       )}
 
-      {/* Left Sidebar */}
-      <aside className="flex w-56 shrink-0 flex-col border-r border-[var(--wp-border)] bg-[var(--wp-sidebar)] p-4">
-        <div className="flex items-center gap-2.5 px-1 pb-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500 text-white shadow-sm">
-            <Zap className="h-4 w-4" />
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-sm font-bold text-[var(--wp-text)]">WorkPulse</span>
-            <span className="font-mono text-[10px] text-[var(--wp-subtle)]">v1.1</span>
-          </div>
-        </div>
+      <AppShell
+        pageKey={activeTab}
+        wide={WIDE_TABS.includes(activeTab)}
+        sidebar={
+          <Sidebar
+            collapsed={sidebar.collapsed}
+            onToggle={sidebar.toggle}
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            settings={settings}
+            themeMode={currentTheme}
+            onThemeChange={(mode) => void handleThemeChange(mode)}
+            onEndWorkday={openShutdown}
+          />
+        }
+        topBar={
+          <TopBar
+            title={pageTitle}
+            subtitle={pageSubtitle}
+            actions={
+              <>
+                <FocusPill focus={focusState} onError={setBannerError} />
+                <Button icon={Zap} size="sm" onClick={() => void toggleQuickCapture()} className="[&>svg]:text-accent">
+                  Quick Capture
+                  <Kbd className="ml-0.5">{settings?.hotkey ?? "Ctrl+Alt+Space"}</Kbd>
+                </Button>
+              </>
+            }
+          />
+        }
+        banners={banners}
+      >
+        {activeTab === "today" && <TodayView onWorkdayDateChange={setWorkdayDate} />}
 
-        <nav className="flex flex-col gap-1">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveTab(id)}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
-                  active
-                    ? "border border-[var(--wp-border-strong)] bg-[var(--wp-card)] text-[var(--wp-text)] shadow-xs"
-                    : "border border-transparent text-[var(--wp-muted)] hover:bg-[var(--wp-hover)] hover:text-[var(--wp-text)]"
-                }`}
-              >
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${
-                    active ? "text-indigo-500 dark:text-indigo-400" : "text-[var(--wp-subtle)]"
-                  }`}
-                />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="mt-auto space-y-2.5 pt-4">
-          <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] px-3 py-2 text-[11px]">
-            <div className="flex items-center gap-1.5 text-[var(--wp-text-secondary)]">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  aiReady ? "bg-emerald-500 dark:bg-emerald-400" : "bg-[var(--wp-subtle)]"
-                }`}
-              />
-              <span className="truncate">{getAiProviderLabel(settings)}</span>
-            </div>
-            <div className="mt-0.5 text-[10px] text-[var(--wp-subtle)]">
-              {isTauriRuntime() ? "SQLite Local Active" : "Browser Preview"}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setShutdownDate(workdayDate || undefined);
-              setShutdownOpen(true);
-            }}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
-          >
-            <Moon className="h-3.5 w-3.5" />
-            End Workday Ritual
-          </button>
-        </div>
-      </aside>
-
-      {/* Right Main Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-[var(--wp-border)] bg-[var(--wp-bg)] px-6 py-3.5">
-          <div>
-            <h1 className="text-sm font-semibold text-[var(--wp-text)]">{dateSubtitle}</h1>
-            <p className="mt-0.5 text-[11px] text-[var(--wp-subtle)]">
-              Workday {settings?.workStart ?? "09:00"} – {settings?.workEnd ?? "17:30"} · Cutoff{" "}
-              {settings?.workdayCutoffHour ?? "04:00"}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <FocusPill focus={focusState} onError={setBannerError} />
-
-            <button
-              type="button"
-              onClick={() => void handleCycleTheme()}
-              title={`Theme: ${currentTheme} (click to switch)`}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-card)] px-2.5 py-1.5 text-xs text-[var(--wp-muted)] transition hover:border-[var(--wp-border-strong)] hover:text-[var(--wp-text)]"
-            >
-              <ThemeIcon className="h-3.5 w-3.5" />
-              <span className="capitalize">{currentTheme}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void toggleQuickCapture()}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--wp-border-strong)] bg-[var(--wp-card)] px-3 py-1.5 text-xs font-medium text-[var(--wp-text)] transition hover:border-indigo-500/60 hover:bg-[var(--wp-hover)]"
-            >
-              <Zap className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
-              + Quick Capture
-              <kbd className="ml-1 rounded bg-[var(--wp-sidebar)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--wp-muted)]">
-                {settings?.hotkey ?? "Ctrl+Alt+Space"}
-              </kbd>
-            </button>
-          </div>
-        </header>
-
-        {settings && isTauriRuntime() && !settings.hotkeyStatus.registered && (
-          <div className="flex items-center justify-between gap-3 border-b border-amber-500/35 bg-amber-500/10 px-6 py-2 text-xs text-amber-800 dark:text-amber-200">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500 dark:text-amber-400" />
-              <span>
-                {settings.hotkeyStatus.error ??
-                  `Shortcut ${settings.hotkey} conflicts with another app.`}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveTab("settings")}
-              className="shrink-0 rounded border border-amber-500/40 px-2.5 py-0.5 text-[11px] font-medium hover:bg-amber-500/20"
-            >
-              Change in Settings
-            </button>
-          </div>
+        {activeTab === "ai" && (
+          <AiAssistantView settings={settings} onOpenSettings={() => setActiveTab("settings")} />
         )}
 
-        {toastBanner && (
-          <div className="flex items-center justify-between border-b border-emerald-500/35 bg-emerald-500/10 px-6 py-2 text-xs text-emerald-800 dark:text-emerald-200">
-            <span>{toastBanner}</span>
-            <button
-              type="button"
-              onClick={() => setToastBanner(null)}
-              className="hover:opacity-80"
-            >
-              Dismiss
-            </button>
-          </div>
+        {activeTab === "meetings" && (
+          <MeetingNotesView settings={settings} onOpenSettings={() => setActiveTab("settings")} />
         )}
 
-        {bannerError && (
-          <div className="flex items-center justify-between border-b border-red-500/35 bg-red-500/10 px-6 py-2 text-xs text-red-800 dark:text-red-200">
-            <span>{bannerError}</span>
-            <button
-              type="button"
-              onClick={() => setBannerError(null)}
-              className="hover:opacity-80"
-            >
-              Dismiss
-            </button>
-          </div>
+        {activeTab === "history" && <HistoryView />}
+
+        {activeTab === "obsidian" && (
+          <ObsidianSyncView settings={settings} onSettingsUpdated={setSettings} />
         )}
 
-        <main className="flex-1 overflow-y-auto p-6">
-          <div className="mx-auto max-w-5xl">
-            {activeTab === "today" && <TodayView onWorkdayDateChange={setWorkdayDate} />}
-
-            {activeTab === "ai" && (
-              <AiAssistantView
-                settings={settings}
-                onOpenSettings={() => setActiveTab("settings")}
-              />
-            )}
-
-            {activeTab === "meetings" && (
-              <MeetingNotesView
-                settings={settings}
-                onOpenSettings={() => setActiveTab("settings")}
-              />
-            )}
-
-            {activeTab === "history" && <HistoryView />}
-
-            {activeTab === "obsidian" && (
-              <ObsidianSyncView settings={settings} onSettingsUpdated={setSettings} />
-            )}
-
-            {activeTab === "settings" && <SettingsView onSettingsUpdated={setSettings} />}
-          </div>
-        </main>
-      </div>
-    </div>
+        {activeTab === "settings" && <SettingsView onSettingsUpdated={setSettings} />}
+      </AppShell>
+    </TooltipProvider>
   );
 }

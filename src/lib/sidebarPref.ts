@@ -23,7 +23,7 @@ export function resolveSidebarCollapsed(pref: boolean, windowWidth: number): boo
   return pref || windowWidth < SIDEBAR_AUTO_COLLAPSE_WIDTH;
 }
 
-interface ShortcutEventLike {
+export interface ShortcutEventLike {
   key: string;
   ctrlKey: boolean;
   metaKey: boolean;
@@ -41,4 +41,16 @@ export function isSidebarToggleShortcut(e: ShortcutEventLike): boolean {
   if (target?.isContentEditable) return false;
   if (target?.tagName && TYPING_TAGS.has(target.tagName.toUpperCase())) return false;
   return true;
+}
+
+/** Copies the fields we need explicitly: KeyboardEvent fields are prototype getters that spread would drop. */
+export function toShortcutEvent(e: KeyboardEvent): ShortcutEventLike {
+  return {
+    key: e.key,
+    ctrlKey: e.ctrlKey,
+    metaKey: e.metaKey,
+    altKey: e.altKey,
+    shiftKey: e.shiftKey,
+    target: e.target as ShortcutEventLike["target"],
+  };
 }

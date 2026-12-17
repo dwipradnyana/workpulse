@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   isSidebarToggleShortcut,
+  toShortcutEvent,
   readSidebarPref,
   resolveSidebarCollapsed,
   writeSidebarPref,
@@ -54,4 +55,33 @@ describe("isSidebarToggleShortcut", () => {
   test("ignored with Alt", () => expect(isSidebarToggleShortcut({ ...base, altKey: true })).toBe(false));
   test("ignored with Shift", () => expect(isSidebarToggleShortcut({ ...base, shiftKey: true })).toBe(false));
   test("plain b ignored", () => expect(isSidebarToggleShortcut({ ...base, ctrlKey: false })).toBe(false));
+});
+
+describe("toShortcutEvent", () => {
+  // DOM KeyboardEvent exposes its fields as prototype getters, which object spread drops.
+  class FakeKeyboardEvent {
+    get key() {
+      return "b";
+    }
+    get ctrlKey() {
+      return true;
+    }
+    get metaKey() {
+      return false;
+    }
+    get altKey() {
+      return false;
+    }
+    get shiftKey() {
+      return false;
+    }
+    get target() {
+      return { tagName: "BODY" };
+    }
+  }
+
+  test("keeps getter-backed modifier keys so Ctrl+B is recognised", () => {
+    const event = toShortcutEvent(new FakeKeyboardEvent() as unknown as KeyboardEvent);
+    expect(isSidebarToggleShortcut(event)).toBe(true);
+  });
 });

@@ -119,9 +119,13 @@ body {
   background-color: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Body text size lives on body so 1rem (Tailwind spacing) stays 16px. */
+body {
   font-size: 14px;
   line-height: 22px;
-  -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
