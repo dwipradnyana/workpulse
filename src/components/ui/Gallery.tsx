@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Inbox, Moon, Sparkles, Sun, Zap } from "lucide-react";
+import { Inbox, Monitor, Moon, Sparkles, Sun, Zap } from "lucide-react";
 import { applyTheme } from "../../lib/theme";
 import {
   Badge,
@@ -7,6 +7,10 @@ import {
   Button,
   Card,
   CardHeader,
+  Dialog,
+  DropdownMenu,
+  Tooltip,
+  TooltipProvider,
   EmptyState,
   Field,
   IconButton,
@@ -25,6 +29,7 @@ export default function Gallery() {
   const [dark, setDark] = useState(document.documentElement.dataset.theme !== "light");
   const [seg, setSeg] = useState<"a" | "b" | "c">("a");
   const [on, setOn] = useState(true);
+  const [dialog, setDialog] = useState<"none" | "soft" | "hard">("none");
   const [text, setText] = useState("Auto-growing textarea.\nType more lines…");
 
   const toggleTheme = () => {
@@ -33,6 +38,7 @@ export default function Gallery() {
   };
 
   return (
+    <TooltipProvider>
     <div className="min-h-screen bg-bg p-8 text-fg">
       <div className="mx-auto flex max-w-[880px] flex-col gap-6">
         <PageHeader
@@ -106,10 +112,48 @@ export default function Gallery() {
           </div>
         </Card>
 
+        <Card>
+          <CardHeader title="Overlays" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => setDialog("soft")}>Dismissible dialog</Button>
+            <Button onClick={() => setDialog("hard")}>Required dialog</Button>
+            <Tooltip content="Tooltip on hover and focus">
+              <Button variant="ghost">Hover me</Button>
+            </Tooltip>
+            <DropdownMenu
+              trigger={<Button>Theme menu</Button>}
+              items={[
+                { label: "Light", icon: Sun, checked: !dark, onSelect: () => {} },
+                { label: "Dark", icon: Moon, checked: dark, onSelect: () => {} },
+                { type: "separator" },
+                { label: "System", icon: Monitor, onSelect: () => {} },
+              ]}
+            />
+          </div>
+          <Dialog
+            open={dialog === "soft"}
+            onOpenChange={(o) => !o && setDialog("none")}
+            title="End workday"
+            description="Esc or clicking outside closes this."
+            footer={<Button variant="primary" onClick={() => setDialog("none")}>Done</Button>}
+          >
+            <p className="text-sm text-fg-secondary">Dialog body.</p>
+          </Dialog>
+          <Dialog
+            open={dialog === "hard"}
+            dismissible={false}
+            title="Recover focus session"
+            footer={<Button variant="primary" onClick={() => setDialog("none")}>Resolve</Button>}
+          >
+            <p className="text-sm text-fg-secondary">Must be answered.</p>
+          </Dialog>
+        </Card>
+
         <Card padding="none">
           <EmptyState icon={Inbox} title="Nothing here yet" description="Logs you add appear here." action={<Button>Add log</Button>} />
         </Card>
       </div>
     </div>
+    </TooltipProvider>
   );
 }

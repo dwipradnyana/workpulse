@@ -13,3 +13,6 @@ export { Select } from "./Select";
 export { Spinner } from "./Spinner";
 export { Switch } from "./Switch";
 export { Textarea } from "./Textarea";
+export { Dialog } from "./Dialog";
+export { DropdownMenu, type DropdownItem } from "./DropdownMenu";
+export { Tooltip, TooltipProvider } from "./Tooltip";

@@ -137,3 +137,22 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── Motion ─────────────────────────────────────────────────────── */
+@keyframes wp-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wp-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+.wp-fade-in {
+  animation: wp-fade-in 150ms ease-out;
+}
+.wp-pop-in {
+  animation: wp-pop-in 150ms ease-out;
+}
