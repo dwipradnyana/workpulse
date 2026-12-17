@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI Variable", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+}
+
+code,
+kbd,
+.font-mono {
+  font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
