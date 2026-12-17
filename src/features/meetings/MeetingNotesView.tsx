@@ -10,7 +10,9 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { Badge, Banner, Button, Card, CardHeader, IconButton, Input, Textarea } from "../../components/ui";
 import { getAiProviderLabel, isAiProviderReady } from "../../lib/aiStatus";
+import { cn } from "../../lib/cn";
 import {
   deleteMeetingNote,
   extractMeetingNotes,
@@ -239,409 +241,343 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
     window.setTimeout(() => setCopiedFollowUp(false), 1600);
   };
 
+  const resetEditor = () => {
+    setEditingMeetingId(null);
+    setTitle("New Meeting");
+    setRawInput("");
+    setTldr("");
+    setDecisions([]);
+    setActionItems([]);
+    setFollowUpDraft("");
+    setSchemaBadge(null);
+  };
+
+  const sectionLabel = "text-[13px] font-medium text-fg-secondary";
+  const ghostInput =
+    "w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle focus-visible:rounded-[4px] focus-visible:ring-2 focus-visible:ring-ring";
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-[var(--wp-text)]">
-            AI Meeting Notes Extractor
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--wp-muted)]">
-            Strict JSON Schema + Anti-Hallucination • Unknown fields default to &ldquo;not
-            mentioned&rdquo;
-          </p>
-        </div>
-
+        <p className="text-sm text-fg-muted">
+          Strict JSON Schema + Anti-Hallucination · Unknown fields default to &ldquo;not mentioned&rdquo;
+        </p>
         <button
           type="button"
           onClick={onOpenSettings}
-          className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-            aiReady
-              ? "border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
-              : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
-          }`}
+          className="inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[13px] text-fg-muted transition-colors hover:bg-hover hover:text-fg"
         >
-          ● {getAiProviderLabel(settings)} {aiReady ? "• Ready" : "• Configure in Settings"}
+          <span className={cn("h-2 w-2 rounded-full", aiReady ? "bg-success" : "bg-warning")} />
+          {getAiProviderLabel(settings)} · {aiReady ? "Ready" : "Configure in Settings"}
         </button>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
-          {error}
-        </div>
-      )}
-      {statusMsg && (
-        <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-          {statusMsg}
-        </div>
-      )}
+      {error && <Banner tone="danger">{error}</Banner>}
+      {statusMsg && <Banner tone="success">{statusMsg}</Banner>}
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left: Raw Meeting Notes */}
-        <section className="flex flex-col rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4 lg:col-span-5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-[var(--wp-text)]">Raw Meeting Notes</h3>
-            {editingMeetingId && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingMeetingId(null);
-                  setTitle("New Meeting");
-                  setRawInput("");
-                  setTldr("");
-                  setDecisions([]);
-                  setActionItems([]);
-                  setFollowUpDraft("");
-                  setSchemaBadge(null);
-                }}
-                className="text-[11px] text-indigo-500 hover:underline dark:text-indigo-400"
-              >
-                + New
-              </button>
-            )}
+      <div className="grid gap-5 @[960px]:grid-cols-12">
+        {/* Left: raw meeting notes */}
+        <Card className="flex flex-col gap-3 @[960px]:col-span-5">
+          <CardHeader
+            className="mb-1"
+            title="Raw meeting notes"
+            actions={
+              editingMeetingId ? (
+                <Button size="sm" variant="ghost" icon={Plus} onClick={resetEditor}>
+                  New
+                </Button>
+              ) : undefined
+            }
+          />
+
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Meeting title..."
+                aria-label="Meeting title"
+                className="font-medium"
+              />
+            </div>
+            <div className="w-40 shrink-0">
+              <Input
+                type="date"
+                value={meetingDate}
+                onChange={(e) => setMeetingDate(e.target.value)}
+                aria-label="Meeting date"
+              />
+            </div>
           </div>
 
-          <div className="mt-3 flex gap-2">
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Meeting title..."
-              className="min-w-0 flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-1.5 text-xs font-medium text-[var(--wp-text)] focus:border-indigo-500 focus:outline-none"
-            />
-            <input
-              type="date"
-              value={meetingDate}
-              onChange={(e) => setMeetingDate(e.target.value)}
-              className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-2.5 py-1.5 font-mono text-xs text-[var(--wp-text-secondary)] focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-
-          <textarea
-            rows={15}
+          <Textarea
+            rows={16}
             value={rawInput}
             onChange={(e) => setRawInput(e.target.value)}
             placeholder={`Paste raw meeting notes here...\nExample:\n- Agreed on using SQLite FTS5 for instant search\n- Alex to prepare retry endpoint by Friday`}
-            className="mt-3 flex-1 rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3 text-xs leading-relaxed text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:border-indigo-500 focus:outline-none"
+            className="flex-1"
           />
 
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              disabled={!aiReady || extracting || !rawInput.trim()}
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              icon={Sparkles}
+              loading={extracting}
+              disabled={!aiReady || !rawInput.trim()}
               onClick={() => void handleExtractAi()}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-500 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex-1"
             >
-              <Sparkles className="h-3.5 w-3.5" />
               {extracting ? "Extracting..." : "Extract Notes (JSON Schema)"}
-            </button>
-            <button
-              type="button"
-              disabled={!rawInput.trim()}
-              onClick={handleExtractOffline}
-              className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] px-3 py-2 text-xs font-medium text-[var(--wp-text-secondary)] hover:bg-[var(--wp-hover)] disabled:opacity-40"
-            >
+            </Button>
+            <Button disabled={!rawInput.trim()} onClick={handleExtractOffline}>
               Offline
-            </button>
+            </Button>
           </div>
-        </section>
+        </Card>
 
-        {/* Right: Structured Output (Editable) */}
-        <section className="flex flex-col space-y-3 rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4 lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-[var(--wp-text)]">
-              Structured Output (Editable)
-            </h3>
-            {schemaBadge && (
-              <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
-                ✓ {schemaBadge}
-              </span>
-            )}
-          </div>
+        {/* Right: structured output */}
+        <Card className="flex flex-col gap-5 @[960px]:col-span-7">
+          <CardHeader
+            className="mb-0"
+            title="Structured output"
+            description="Everything here is editable before you save."
+            actions={schemaBadge ? <Badge tone="success">✓ {schemaBadge}</Badge> : undefined}
+          />
 
-          {/* TL;DR */}
-          <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">
-              TL;DR
-            </div>
-            <textarea
+          <div>
+            <div className={sectionLabel}>TL;DR</div>
+            <Textarea
               rows={2}
+              autoGrow
               value={tldr}
               onChange={(e) => setTldr(e.target.value)}
               placeholder="2–3 sentence meeting summary..."
-              className="mt-1.5 w-full resize-none bg-transparent text-xs leading-relaxed text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:outline-none"
+              className="mt-1.5"
             />
           </div>
 
-          {/* Decisions */}
-          <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
+          <div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--wp-muted)]">
-                Decisions
-              </span>
-              <button
-                type="button"
-                onClick={() => setDecisions((d) => [...d, ""])}
-                className="flex items-center gap-1 text-[11px] text-indigo-500 hover:text-indigo-400 dark:text-indigo-400"
-              >
-                <Plus className="h-3 w-3" /> Add
-              </button>
+              <span className={sectionLabel}>Decisions</span>
+              <Button size="sm" variant="ghost" icon={Plus} onClick={() => setDecisions((d) => [...d, ""])}>
+                Add
+              </Button>
             </div>
             {decisions.length === 0 ? (
-              <p className="mt-1.5 text-xs text-[var(--wp-subtle)]">No decisions recorded yet.</p>
+              <p className="mt-1 text-[13px] text-fg-subtle">No decisions recorded yet.</p>
             ) : (
-              <div className="mt-2 space-y-1.5">
+              <ul className="mt-1 space-y-1">
                 {decisions.map((dec, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <span className="text-[var(--wp-subtle)]">•</span>
+                  <li key={idx} className="group flex items-center gap-2 rounded-control px-2 py-1 hover:bg-hover">
+                    <span className="text-fg-subtle">•</span>
                     <input
                       type="text"
                       value={dec}
+                      aria-label={`Decision ${idx + 1}`}
                       onChange={(e) =>
-                        setDecisions((prev) =>
-                          prev.map((v, i) => (i === idx ? e.target.value : v))
-                        )
+                        setDecisions((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
                       }
-                      className="flex-1 bg-transparent text-xs text-[var(--wp-text)] focus:outline-none"
+                      className={ghostInput}
                     />
-                    <button
-                      type="button"
+                    <IconButton
+                      icon={Trash2}
+                      label="Remove decision"
+                      size="sm"
                       onClick={() => setDecisions((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-[var(--wp-subtle)] hover:text-red-500"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
+                      className="hover:text-danger"
+                    />
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </div>
 
-          {/* Action Items */}
-          <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--wp-muted)]">
-                Action Items (Anti-Hallucination)
-              </span>
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-[10px] text-amber-600 dark:text-amber-400">
-                  Unknown → &ldquo;not mentioned&rdquo;
-                </span>
-                <button
-                  type="button"
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className={sectionLabel}>Action items</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-warning">Unknown → &ldquo;not mentioned&rdquo;</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={Plus}
                   onClick={() =>
                     setActionItems((prev) => [
                       ...prev,
                       { task: "", pic: "not mentioned", deadline: "not mentioned", isMine: false },
                     ])
                   }
-                  className="flex items-center gap-1 text-[11px] text-indigo-500 hover:text-indigo-400 dark:text-indigo-400"
                 >
-                  <Plus className="h-3 w-3" /> Item
-                </button>
+                  Item
+                </Button>
               </div>
             </div>
 
             {actionItems.length === 0 ? (
-              <p className="mt-2 text-xs text-[var(--wp-subtle)]">No action items yet.</p>
+              <p className="mt-1 text-[13px] text-fg-subtle">No action items yet.</p>
             ) : (
-              <div className="mt-2 space-y-2">
+              <ul className="mt-2 space-y-2">
                 {actionItems.map((item, idx) => {
-                  const hasUnknown =
-                    isUnknownValue(item.pic) || isUnknownValue(item.deadline);
+                  const hasUnknown = isUnknownValue(item.pic) || isUnknownValue(item.deadline);
+                  const metaInput = (unknown: boolean) =>
+                    cn(
+                      "h-7 w-32 rounded-[6px] border border-border bg-surface px-2 text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-ring",
+                      unknown ? "text-warning" : "text-fg",
+                    );
                   return (
-                    <div
+                    <li
                       key={idx}
-                      className={`rounded-lg border p-2.5 text-xs ${
-                        hasUnknown
-                          ? "border-amber-500/35 bg-amber-500/5"
-                          : "border-[var(--wp-border)] bg-[var(--wp-card)]"
-                      }`}
+                      className={cn(
+                        "rounded-control border p-3",
+                        hasUnknown ? "border-warning/35 bg-warning-soft" : "border-border bg-bg",
+                      )}
                     >
                       <div className="flex items-center gap-2">
                         <input
                           type="text"
                           value={item.task}
                           placeholder="Task description..."
+                          aria-label={`Action item ${idx + 1}`}
                           onChange={(e) =>
                             setActionItems((prev) =>
-                              prev.map((v, i) => (i === idx ? { ...v, task: e.target.value } : v))
+                              prev.map((v, i) => (i === idx ? { ...v, task: e.target.value } : v)),
                             )
                           }
-                          className="flex-1 bg-transparent font-medium text-[var(--wp-text)] focus:outline-none"
+                          className={cn(ghostInput, "font-medium")}
                         />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setActionItems((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          className="text-[var(--wp-subtle)] hover:text-red-500"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <IconButton
+                          icon={Trash2}
+                          label="Remove action item"
+                          size="sm"
+                          onClick={() => setActionItems((prev) => prev.filter((_, i) => i !== idx))}
+                          className="hover:text-danger"
+                        />
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <label className="flex items-center gap-1 text-[var(--wp-muted)]">
-                            PIC:
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="flex items-center gap-1.5 text-fg-muted">
+                            PIC
                             <input
                               type="text"
                               value={item.pic}
                               onChange={(e) =>
                                 setActionItems((prev) =>
-                                  prev.map((v, i) =>
-                                    i === idx ? { ...v, pic: e.target.value } : v
-                                  )
+                                  prev.map((v, i) => (i === idx ? { ...v, pic: e.target.value } : v)),
                                 )
                               }
-                              className={`w-28 rounded border border-[var(--wp-border)] bg-[var(--wp-surface)] px-1.5 py-0.5 focus:outline-none ${
-                                isUnknownValue(item.pic)
-                                  ? "text-amber-700 dark:text-amber-300"
-                                  : "text-[var(--wp-text)]"
-                              }`}
+                              className={metaInput(isUnknownValue(item.pic))}
                             />
                           </label>
-                          <label className="flex items-center gap-1 text-[var(--wp-muted)]">
-                            Deadline:
+                          <label className="flex items-center gap-1.5 text-fg-muted">
+                            Deadline
                             <input
                               type="text"
                               value={item.deadline}
                               onChange={(e) =>
                                 setActionItems((prev) =>
-                                  prev.map((v, i) =>
-                                    i === idx ? { ...v, deadline: e.target.value } : v
-                                  )
+                                  prev.map((v, i) => (i === idx ? { ...v, deadline: e.target.value } : v)),
                                 )
                               }
-                              className={`w-28 rounded border border-[var(--wp-border)] bg-[var(--wp-surface)] px-1.5 py-0.5 focus:outline-none ${
-                                isUnknownValue(item.deadline)
-                                  ? "text-amber-700 dark:text-amber-300"
-                                  : "text-[var(--wp-text)]"
-                              }`}
+                              className={metaInput(isUnknownValue(item.deadline))}
                             />
                           </label>
                         </div>
 
                         {item.persistedId && !item.promotedPriorityId ? (
-                          <button
-                            type="button"
-                            onClick={() => void handlePromote(item)}
-                            className="flex items-center gap-1 rounded border border-indigo-500/40 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-600 hover:bg-indigo-500/25 dark:text-indigo-300"
-                          >
-                            <ArrowUpRight className="h-3 w-3" />
+                          <Button size="sm" variant="ghost" icon={ArrowUpRight} onClick={() => void handlePromote(item)} className="text-accent">
                             Promote to Priority
-                          </button>
+                          </Button>
                         ) : item.promotedPriorityId ? (
-                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
-                            ✓ In Today Priorities
-                          </span>
+                          <Badge tone="success">✓ In Today Priorities</Badge>
                         ) : null}
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
           </div>
 
-          {/* Follow-up Draft */}
-          <div className="rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] p-3">
+          <div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--wp-muted)]">
-                Follow-up Draft
-              </span>
-              <button
-                type="button"
+              <span className={sectionLabel}>Follow-up draft</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={copiedFollowUp ? Check : Copy}
                 disabled={!followUpDraft.trim()}
                 onClick={() => void handleCopyFollowUp()}
-                className="flex items-center gap-1 text-[11px] text-[var(--wp-text-secondary)] hover:text-[var(--wp-text)] disabled:opacity-40"
+                className={copiedFollowUp ? "[&>svg]:text-success" : undefined}
               >
-                {copiedFollowUp ? (
-                  <Check className="h-3 w-3 text-emerald-500" />
-                ) : (
-                  <Copy className="h-3 w-3" />
-                )}
                 {copiedFollowUp ? "Copied" : "Copy Draft"}
-              </button>
+              </Button>
             </div>
-            <textarea
-              rows={2}
+            <Textarea
+              rows={3}
+              autoGrow
               value={followUpDraft}
               onChange={(e) => setFollowUpDraft(e.target.value)}
               placeholder="Follow-up message draft for Slack/Teams/Email..."
-              className="mt-1.5 w-full resize-none bg-transparent text-xs text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:outline-none"
+              className="mt-1.5"
             />
           </div>
 
-          <div className="flex flex-wrap gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => void handleSaveToSqlite()}
-              className="flex items-center gap-1.5 rounded-lg bg-indigo-500 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-400"
-            >
-              <Save className="h-3.5 w-3.5" />
+          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+            <Button variant="primary" icon={Save} onClick={() => void handleSaveToSqlite()}>
               {editingMeetingId ? "Update SQLite" : "Save to SQLite"}
-            </button>
+            </Button>
           </div>
-        </section>
+        </Card>
       </div>
 
-      {/* Saved Meeting Notes */}
-      <section className="rounded-xl border border-[var(--wp-border)] bg-[var(--wp-card)] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--wp-muted)]">
-            Meeting Notes Archive (FTS5)
-          </h3>
-          <div className="relative w-64">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--wp-subtle)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search meeting notes..."
-              className="w-full rounded-lg border border-[var(--wp-border)] bg-[var(--wp-surface)] py-1.5 pl-8 pr-3 text-xs text-[var(--wp-text)] placeholder-[var(--wp-subtle)] focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-        </div>
+      {/* Saved meeting notes */}
+      <Card>
+        <CardHeader
+          title="Meeting notes archive"
+          description="Full-text search (FTS5)"
+          actions={
+            <div className="relative w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-fg-subtle" />
+              <Input
+                size="sm"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search meeting notes..."
+                aria-label="Search meeting notes"
+                className="pl-8"
+              />
+            </div>
+          }
+        />
 
         {savedMeetings.length === 0 ? (
-          <p className="mt-3 text-xs text-[var(--wp-subtle)]">No saved meeting notes yet.</p>
+          <p className="text-[13px] text-fg-subtle">No saved meeting notes yet.</p>
         ) : (
-          <div className="mt-3 divide-y divide-[var(--wp-border)]">
+          <ul className="-mx-2 space-y-0.5">
             {savedMeetings.map((m) => (
-              <div
-                key={m.id}
-                className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-              >
-                <button
-                  type="button"
-                  onClick={() => loadIntoEditor(m)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left hover:text-indigo-500 dark:hover:text-indigo-300"
-                >
-                  <FileText className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" />
+              <li key={m.id} className="group flex items-center justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-hover">
+                <button type="button" onClick={() => loadIntoEditor(m)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                  <FileText className="h-4 w-4 shrink-0 text-accent" />
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-[var(--wp-text)]">
-                      {m.title}
-                    </div>
-                    <div className="font-mono text-[10px] text-[var(--wp-subtle)]">
+                    <div className="truncate text-sm font-medium text-fg">{m.title}</div>
+                    <div className="text-xs text-fg-subtle">
                       {m.meetingDate} · {m.actionItems.length} action items
                     </div>
                   </div>
                 </button>
-                <button
-                  type="button"
+                <IconButton
+                  icon={Trash2}
+                  label="Delete"
+                  size="sm"
                   onClick={() => void deleteMeetingNote(m.id)}
-                  className="rounded p-1 text-[var(--wp-subtle)] hover:text-red-500"
-                  title="Delete"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
+                  className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-danger"
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }
