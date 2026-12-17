@@ -74,12 +74,16 @@ pub fn restore_db_backup(
         }
     }
 
-    let restore = Backup::new(&src_conn, &mut *live_conn)
-        .map_err(|e| format!("Gagal memulai restore SQLite: {e}"))?;
+    {
+        // `restore` borrows `live_conn` mutably; keep it in its own scope so the
+        // borrow ends before the lock guard is dropped.
+        let restore = Backup::new(&src_conn, &mut *live_conn)
+            .map_err(|e| format!("Gagal memulai restore SQLite: {e}"))?;
 
-    restore
-        .run_to_completion(64, Duration::from_millis(10), None)
-        .map_err(|e| format!("Gagal menyelesaikan restore SQLite: {e}"))?;
+        restore
+            .run_to_completion(64, Duration::from_millis(10), None)
+            .map_err(|e| format!("Gagal menyelesaikan restore SQLite: {e}"))?;
+    }
 
     drop(live_conn);
     let _ = app.emit("data:changed", serde_json::json!({ "scope": "all" }));

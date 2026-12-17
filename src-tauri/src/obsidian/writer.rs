@@ -51,7 +51,7 @@ pub fn resolve_managed_root(vault_path: &str, subfolder: &str) -> Result<PathBuf
     } else {
         subfolder
     });
-    let root = vault.join(safe_sub);
+    let root = vault.join(&safe_sub);
     fs::create_dir_all(&root)
         .map_err(|e| format!("Gagal membuat folder '{safe_sub}' di Vault: {e}"))?;
     Ok(root)

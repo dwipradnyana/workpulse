@@ -58,7 +58,7 @@ pub fn build_meeting_user_prompt(title: &str, meeting_date: &str, raw_input: &st
 pub fn build_json_repair_prompt(broken_output: &str, parse_error: &str) -> String {
     format!(
         "Output sebelumnya bukan JSON yang valid ({parse_error}).\n\
-         Perbaiki menjadi HANYA 1 objek JSON valid sesuai skema {\"tldr\": string, \"decisions\": string[], \"action_items\": [{\"task\": string, \"pic\": string, \"deadline\": string}], \"follow_up_draft\": string}.\n\
+         Perbaiki menjadi HANYA 1 objek JSON valid sesuai skema {{\"tldr\": string, \"decisions\": string[], \"action_items\": [{{\"task\": string, \"pic\": string, \"deadline\": string}}], \"follow_up_draft\": string}}.\n\
          Jangan sertakan markdown fence atau penjelasan tambahan.\n\n\
          Output yang perlu diperbaiki:\n{broken_output}"
     )
