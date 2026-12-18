@@ -39,6 +39,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist-portable/WorkPulse-Portable | Out-Null
           Copy-Item src-tauri/target/release/workpulse.exe dist-portable/WorkPulse-Portable/WorkPulse.exe
           Compress-Archive -Path dist-portable/WorkPulse-Portable/* -DestinationPath dist-portable/WorkPulse-Portable-win-x64.zip -Force
+          Copy-Item src-tauri/target/release/workpulse.exe dist-portable/WorkPulse.exe
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -47,6 +48,7 @@ jobs:
           path: |
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*.exe
+            dist-portable/WorkPulse.exe
             dist-portable/WorkPulse-Portable-win-x64.zip
 
       - name: Publish release
@@ -57,4 +59,5 @@ jobs:
           files: |
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*.exe
+            dist-portable/WorkPulse.exe
             dist-portable/WorkPulse-Portable-win-x64.zip

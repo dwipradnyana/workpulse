@@ -10,7 +10,8 @@ Get the latest build from the [Releases](../../releases/latest) page:
 
 | File | For |
 |---|---|
-| `WorkPulse-Portable-win-x64.zip` | Office laptops: unzip and run `WorkPulse.exe`, no admin rights or installer needed |
+| `WorkPulse.exe` | Quickest: download and double-click, no installer or admin rights needed |
+| `WorkPulse-Portable-win-x64.zip` | The same `WorkPulse.exe` in a zip, for networks that block direct `.exe` downloads |
 | `WorkPulse_*_x64-setup.exe` | Regular installer for your own PC |
 | `WorkPulse_*_x64_en-US.msi` | MSI installer |
 
