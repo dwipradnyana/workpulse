@@ -10,7 +10,7 @@ import {
   Settings,
   Sparkles,
   Sun,
-  Zap,
+  Sunset,
   type LucideIcon,
 } from "lucide-react";
 import { getAiProviderLabel, isAiProviderReady } from "../../lib/aiStatus";
@@ -18,6 +18,7 @@ import { cn } from "../../lib/cn";
 import { isTauriRuntime } from "../../lib/tauri";
 import type { AppSettings, CockpitTab, ThemeMode } from "../../lib/types";
 import { Button, DropdownMenu, IconButton, Tooltip } from "../ui";
+import { AppMark } from "./AppMark";
 import { SidebarItem } from "./SidebarItem";
 
 export const NAV_ITEMS: { id: Exclude<CockpitTab, "settings">; label: string; icon: LucideIcon }[] = [
@@ -65,9 +66,7 @@ export function Sidebar({
       <div className={cn("flex h-14 items-center gap-2", collapsed ? "justify-center" : "justify-between pl-1")}>
         {!collapsed && (
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-accent text-accent-fg">
-              <Zap className="h-4 w-4" />
-            </div>
+            <AppMark className="h-7 w-7" />
             <span className="truncate font-serif text-[17px] font-medium text-fg">WorkPulse</span>
           </div>
         )}
@@ -92,10 +91,10 @@ export function Sidebar({
       <div className="mt-auto flex flex-col gap-1 pb-3">
         {collapsed ? (
           <Tooltip content="End Workday Ritual" side="right">
-            <IconButton icon={Moon} label="End Workday Ritual" onClick={onEndWorkday} className="mx-auto" />
+            <IconButton icon={Sunset} label="End Workday Ritual" onClick={onEndWorkday} tone="accent" className="mx-auto" />
           </Tooltip>
         ) : (
-          <Button icon={Moon} onClick={onEndWorkday} className="mb-1 w-full [&>svg]:text-accent">
+          <Button icon={Sunset} onClick={onEndWorkday} className="mb-1 w-full [&>svg]:text-accent">
             End Workday Ritual
           </Button>
         )}
