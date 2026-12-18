@@ -1,8 +1,10 @@
 use crate::commands::priorities::Priority;
 use crate::db::{current_workday_for_conn, get_setting, DbState};
+#[cfg(test)]
+use crate::db::set_setting;
 use crate::obsidian;
 use crate::obsidian::writer::ObsidianSyncReport;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
@@ -33,6 +35,8 @@ pub struct ShutdownSummary {
 pub struct CompleteShutdownResult {
     pub review: ShutdownReviewInfo,
     pub obsidian_report: Option<ObsidianSyncReport>,
+    /// Set when the review was saved but the Obsidian mirror could not be written.
+    pub obsidian_error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -144,24 +148,27 @@ pub fn get_shutdown_summary(
     })
 }
 
-#[tauri::command]
-pub fn complete_shutdown(
-    app: AppHandle,
-    db: State<'_, DbState>,
-    date: Option<String>,
-    small_win: String,
-    reflection: String,
-    park_ids: Vec<i64>,
+/// Parks every unfinished (`todo`) priority of a workday so it shows in the Parking Lot.
+fn park_unfinished_priorities(conn: &Connection, workday_date: &str) -> Result<(), String> {
+    conn.execute(
+        "UPDATE priorities
+         SET status = 'parked', updated_at = datetime('now')
+         WHERE target_date = ?1 AND status = 'todo' AND deleted_at IS NULL",
+        params![workday_date],
+    )
+    .map_err(|e| format!("Failed parking unfinished priorities: {e}"))?;
+    Ok(())
+}
+
+/// Saves the Shutdown Ritual. The Obsidian mirror is best effort: a sync failure is
+/// reported in `obsidian_error` and never undoes or hides the saved review.
+pub(crate) fn record_shutdown(
+    conn: &Connection,
+    effective_date: &str,
+    small_win: &str,
+    reflection: &str,
+    park_ids: &[i64],
 ) -> Result<CompleteShutdownResult, String> {
-    let conn = db
-        .conn
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-
-    let effective_date = date
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| current_workday_for_conn(&conn));
-
     for pid in park_ids {
         conn.execute(
             "UPDATE priorities
@@ -187,27 +194,71 @@ pub fn complete_shutdown(
     )
     .map_err(|e| format!("Failed saving shutdown review: {e}"))?;
 
-    let sync_enabled = get_setting(&conn, "obsidian_sync_enabled", "false") == "true";
-    let vault_path = get_setting(&conn, "obsidian_vault_path", "");
-
-    let obsidian_report = if sync_enabled && !vault_path.trim().is_empty() {
-        Some(obsidian::sync_single_daily(&conn, &effective_date, false)?)
+    let sync_enabled = get_setting(conn, "obsidian_sync_enabled", "false") == "true";
+    let vault_path = get_setting(conn, "obsidian_vault_path", "");
+    let (obsidian_report, obsidian_error) = if sync_enabled && !vault_path.trim().is_empty() {
+        match obsidian::sync_single_daily(conn, effective_date, false) {
+            Ok(report) => (Some(report), None),
+            Err(err) => (None, Some(err)),
+        }
     } else {
-        None
+        (None, None)
     };
+
+    Ok(CompleteShutdownResult {
+        review: ShutdownReviewInfo {
+            review_date: effective_date.to_string(),
+            small_win: trimmed_win,
+            reflection: trimmed_refl,
+        },
+        obsidian_report,
+        obsidian_error,
+    })
+}
+
+#[tauri::command]
+pub fn complete_shutdown(
+    app: AppHandle,
+    db: State<'_, DbState>,
+    date: Option<String>,
+    small_win: String,
+    reflection: String,
+    park_ids: Vec<i64>,
+) -> Result<CompleteShutdownResult, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
+
+    let effective_date = date
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| current_workday_for_conn(&conn));
+
+    let result = record_shutdown(&conn, &effective_date, &small_win, &reflection, &park_ids)?;
 
     drop(conn);
     let _ = app.emit("data:changed", serde_json::json!({ "scope": "priorities" }));
     let _ = app.emit("data:changed", serde_json::json!({ "scope": "shutdown" }));
 
-    Ok(CompleteShutdownResult {
-        review: ShutdownReviewInfo {
-            review_date: effective_date,
-            small_win: trimmed_win,
-            reflection: trimmed_refl,
-        },
-        obsidian_report,
-    })
+    Ok(result)
+}
+
+/// Marks a workday as skipped (day off, or yesterday's review dismissed). Its unfinished
+/// priorities are parked so they stay visible instead of silently disappearing.
+pub(crate) fn record_skip(conn: &Connection, effective_date: &str, note: &str) -> Result<(), String> {
+    park_unfinished_priorities(conn, effective_date)?;
+
+    conn.execute(
+        "INSERT INTO shutdown_reviews (review_date, small_win, reflection)
+         VALUES (?1, '', ?2)
+         ON CONFLICT(review_date) DO UPDATE SET
+           reflection = excluded.reflection,
+           deleted_at = NULL,
+           updated_at = datetime('now')",
+        params![effective_date, note],
+    )
+    .map_err(|e| format!("Failed skipping shutdown review: {e}"))?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -225,23 +276,14 @@ pub fn skip_shutdown(
     let effective_date = date
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| current_workday_for_conn(&conn));
-
     let note = reason
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| "Skipped / Day Off".to_string());
 
-    conn.execute(
-        "INSERT INTO shutdown_reviews (review_date, small_win, reflection)
-         VALUES (?1, '', ?2)
-         ON CONFLICT(review_date) DO UPDATE SET
-           reflection = excluded.reflection,
-           deleted_at = NULL,
-           updated_at = datetime('now')",
-        params![effective_date, note],
-    )
-    .map_err(|e| format!("Failed skipping shutdown review: {e}"))?;
+    record_skip(&conn, &effective_date, &note)?;
 
     drop(conn);
+    let _ = app.emit("data:changed", serde_json::json!({ "scope": "priorities" }));
     let _ = app.emit("data:changed", serde_json::json!({ "scope": "shutdown" }));
     Ok(())
 }
@@ -311,4 +353,64 @@ pub fn get_morning_carryover(db: State<'_, DbState>) -> Result<Option<MorningCar
         previous_date,
         unfinished_priorities,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    fn test_conn() -> Connection {
+        let conn = Connection::open_in_memory().expect("in-memory db");
+        conn.execute_batch(include_str!("../db/schema.sql")).expect("schema");
+        conn
+    }
+
+    fn add_priority(conn: &Connection, title: &str, status: &str, date: &str) -> i64 {
+        conn.execute(
+            "INSERT INTO priorities (title, status, target_date, sort_order) VALUES (?1, ?2, ?3, 0)",
+            params![title, status, date],
+        )
+        .expect("insert priority");
+        conn.last_insert_rowid()
+    }
+
+    fn status_of(conn: &Connection, id: i64) -> String {
+        conn.query_row("SELECT status FROM priorities WHERE id = ?1", params![id], |r| r.get(0))
+            .expect("status")
+    }
+
+    #[test]
+    fn skipping_a_day_parks_its_unfinished_priorities_instead_of_hiding_them() {
+        let conn = test_conn();
+        let todo = add_priority(&conn, "Write report", "todo", "2026-12-16");
+        let done = add_priority(&conn, "Ship fix", "done", "2026-12-16");
+        let other_day = add_priority(&conn, "Other day", "todo", "2026-12-15");
+
+        record_skip(&conn, "2026-12-16", "Skipped / Day Off").expect("skip");
+
+        assert_eq!(status_of(&conn, todo), "parked");
+        assert_eq!(status_of(&conn, done), "done");
+        assert_eq!(status_of(&conn, other_day), "todo");
+    }
+
+    #[test]
+    fn completing_shutdown_saves_the_review_even_when_obsidian_sync_fails() {
+        let conn = test_conn();
+        set_setting(&conn, "obsidian_sync_enabled", "true").unwrap();
+        set_setting(&conn, "obsidian_vault_path", "Z:/definitely/not/a/vault").unwrap();
+
+        let result = record_shutdown(&conn, "2026-12-16", "Small win", "Note", &[])
+            .expect("shutdown should succeed even if the Obsidian sync fails");
+
+        assert!(result.obsidian_error.is_some());
+        let saved: String = conn
+            .query_row(
+                "SELECT small_win FROM shutdown_reviews WHERE review_date = '2026-12-16'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("review saved");
+        assert_eq!(saved, "Small win");
+    }
 }

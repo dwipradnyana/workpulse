@@ -38,9 +38,11 @@ import { MorningCarryOverBanner } from "../shutdown/MorningCarryOverBanner";
 
 interface TodayViewProps {
   onWorkdayDateChange?: (workdayDate: string) => void;
+  /** A focus session is running or paused; starting another would silently end it. */
+  focusActive?: boolean;
 }
 
-export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
+export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayViewProps) {
   const [workdayDate, setWorkdayDate] = useState<string>("");
   const [todayPriorities, setTodayPriorities] = useState<Priority[]>([]);
   const [parkedPriorities, setParkedPriorities] = useState<Priority[]>([]);
@@ -151,6 +153,12 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
     }
   };
 
+  /** Runs a one-click action and shows its error instead of dropping it. */
+  const run = (action: () => Promise<unknown>, fallback: string) => {
+    setError(null);
+    void action().catch((err) => setError(err instanceof Error ? err.message : fallback));
+  };
+
   const doneCount = todayPriorities.filter((p) => p.status === "done").length;
 
   const todayFull = todayPriorities.length >= 3;
@@ -204,7 +212,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                   >
                     <button
                       type="button"
-                      onClick={() => void togglePriority(item.id)}
+                      onClick={() => run(() => togglePriority(item.id), "Failed to update priority")}
                       aria-label={isDone ? "Mark as incomplete" : "Mark as done"}
                       className={cn(
                         "mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors",
@@ -245,14 +253,17 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                     {!isEditing && (
                       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                         {!isDone && (
-                          <Tooltip content="Start focus session">
-                            <IconButton
-                              icon={Play}
-                              label="Start focus session for this priority"
-                              size="sm"
-                              onClick={() => void startFocus(item.id)}
-                              tone="accent"
-                            />
+                          <Tooltip content={focusActive ? "Finish the current focus session first" : "Start focus session"}>
+                            <span className="inline-flex">
+                              <IconButton
+                                icon={Play}
+                                label="Start focus session for this priority"
+                                size="sm"
+                                disabled={focusActive}
+                                onClick={() => run(() => startFocus(item.id), "Failed to start focus session")}
+                                tone="accent"
+                              />
+                            </span>
                           </Tooltip>
                         )}
                         <Tooltip content="Edit">
@@ -266,15 +277,22 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                             }}
                           />
                         </Tooltip>
-                        <Tooltip content="Park for tomorrow">
-                          <IconButton icon={Archive} label="Park for tomorrow" size="sm" onClick={() => void parkPriority(item.id)} />
-                        </Tooltip>
+                        {!isDone && (
+                          <Tooltip content="Park for tomorrow">
+                            <IconButton
+                              icon={Archive}
+                              label="Park for tomorrow"
+                              size="sm"
+                              onClick={() => run(() => parkPriority(item.id), "Failed to park priority")}
+                            />
+                          </Tooltip>
+                        )}
                         <Tooltip content="Delete">
                           <IconButton
                             icon={Trash2}
                             label="Delete"
                             size="sm"
-                            onClick={() => void deletePriority(item.id)}
+                            onClick={() => run(() => deletePriority(item.id), "Failed to delete priority")}
                             tone="danger"
                           />
                         </Tooltip>
@@ -331,7 +349,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                         icon={Trash2}
                         label="Delete"
                         size="sm"
-                        onClick={() => void deletePriority(item.id)}
+                        onClick={() => run(() => deletePriority(item.id), "Failed to delete priority")}
                         tone="danger"
                       />
                     </div>
@@ -474,7 +492,7 @@ export function TodayView({ onWorkdayDateChange }: TodayViewProps) {
                             icon={Trash2}
                             label="Delete"
                             size="sm"
-                            onClick={() => void deleteLog(log.id)}
+                            onClick={() => run(() => deleteLog(log.id), "Failed to delete log")}
                             tone="danger"
                           />
                         </Tooltip>

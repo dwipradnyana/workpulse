@@ -1,5 +1,5 @@
 use crate::db::{current_workday_for_conn, DbState};
-use rusqlite::{params, types::Value, Row};
+use rusqlite::{params, types::Value, Connection, Row};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
@@ -247,26 +247,22 @@ pub fn delete_log(app: AppHandle, state: State<'_, DbState>, id: i64) -> Result<
     Ok(())
 }
 
-#[tauri::command]
-pub fn search_logs(
-    state: State<'_, DbState>,
+/// Full-text, tag and date search over work logs. The tag filter runs in SQL, before
+/// the 200-row limit, so older matches are never cut off by newer non-matching logs.
+pub(crate) fn query_search_logs(
+    conn: &Connection,
     query: Option<String>,
     tag_filter: Option<String>,
     date_from: Option<String>,
     date_to: Option<String>,
 ) -> Result<Vec<WorkLog>, String> {
-    let conn = state
-        .conn
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-
     let fts_expr = query.as_deref().and_then(build_fts_query);
+
     let mut sql = String::from(
         "SELECT l.id, l.content, l.tags, l.priority_id, p.title, l.workday_date, l.created_at, l.updated_at
          FROM work_logs l
          LEFT JOIN priorities p ON p.id = l.priority_id AND p.deleted_at IS NULL ",
     );
-
     let mut conditions = vec!["l.deleted_at IS NULL".to_string()];
     let mut bind_values: Vec<Value> = Vec::new();
 
@@ -274,6 +270,18 @@ pub fn search_logs(
         sql.push_str("JOIN work_logs_fts ON work_logs_fts.rowid = l.id ");
         bind_values.push(Value::Text(expr));
         conditions.push(format!("work_logs_fts MATCH ?{}", bind_values.len()));
+    }
+
+    if let Some(tag) = tag_filter
+        .map(|t| t.trim().to_lowercase())
+        .filter(|t| !t.is_empty() && t != "all")
+    {
+        let needle = if tag.starts_with('#') { tag } else { format!("#{tag}") };
+        bind_values.push(Value::Text(needle));
+        conditions.push(format!(
+            "EXISTS (SELECT 1 FROM json_each(l.tags) WHERE json_each.value = ?{})",
+            bind_values.len()
+        ));
     }
 
     if let Some(from) = date_from.filter(|s| !s.trim().is_empty()) {
@@ -294,23 +302,55 @@ pub fn search_logs(
         .prepare(&sql)
         .map_err(|e| format!("Failed preparing search_logs query: {e}"))?;
 
-    let mut logs = stmt
+    let logs = stmt
         .query_map(rusqlite::params_from_iter(bind_values.iter()), map_work_log_row)
         .map_err(|e| format!("Failed executing search_logs query: {e}"))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| format!("Failed mapping search_logs: {e}"))?;
 
-    if let Some(tag) = tag_filter
-        .map(|t| t.trim().to_lowercase())
-        .filter(|t| !t.is_empty() && t != "all")
-    {
-        let needle = if tag.starts_with('#') {
-            tag
-        } else {
-            format!("#{tag}")
-        };
-        logs.retain(|l| l.tags.iter().any(|t| t == &needle));
-    }
-
     Ok(logs)
+}
+
+#[tauri::command]
+pub fn search_logs(
+    state: State<'_, DbState>,
+    query: Option<String>,
+    tag_filter: Option<String>,
+    date_from: Option<String>,
+    date_to: Option<String>,
+) -> Result<Vec<WorkLog>, String> {
+    let conn = state
+        .conn
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
+    query_search_logs(&conn, query, tag_filter, date_from, date_to)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    #[test]
+    fn tag_filter_finds_old_matches_beyond_the_result_limit() {
+        let conn = Connection::open_in_memory().expect("in-memory db");
+        conn.execute_batch(include_str!("../db/schema.sql")).expect("schema");
+        conn.execute(
+            "INSERT INTO work_logs (content, tags, workday_date) VALUES ('Old win', '[\"#win\"]', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+        for i in 0..250 {
+            conn.execute(
+                "INSERT INTO work_logs (content, tags, workday_date) VALUES (?1, '[\"#note\"]', '2026-12-16')",
+                params![format!("Note {i}")],
+            )
+            .unwrap();
+        }
+
+        let found = query_search_logs(&conn, None, Some("#win".to_string()), None, None).unwrap();
+
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].content, "Old win");
+    }
 }

@@ -13,6 +13,7 @@ import {
   Textarea,
 } from "../../components/ui";
 import { cn } from "../../lib/cn";
+import { toLocalIsoDate } from "../../lib/dates";
 import { getAiProviderLabel, isAiProviderReady } from "../../lib/aiStatus";
 import {
   deleteStandupBrag,
@@ -35,7 +36,7 @@ function shiftDays(isoDate: string, delta: number): string {
   const date = new Date(`${isoDate}T12:00:00`);
   if (Number.isNaN(date.getTime())) return isoDate;
   date.setDate(date.getDate() + delta);
-  return date.toISOString().slice(0, 10);
+  return toLocalIsoDate(date);
 }
 
 function formatLogsForPrompt(logs: WorkLog[]): string {
@@ -102,7 +103,7 @@ function buildOfflineTemplate(
 }
 
 export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewProps) {
-  const baseDate = settings?.workdayDate || new Date().toISOString().slice(0, 10);
+  const baseDate = settings?.workdayDate || toLocalIsoDate(new Date());
 
   const [subTab, setSubTab] = useState<"standup" | "polisher">("standup");
   const [kind, setKind] = useState<"standup" | "brag">("standup");
@@ -468,7 +469,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                       icon={Trash2}
                       label="Delete"
                       size="sm"
-                      onClick={() => void deleteStandupBrag(doc.id)}
+                      onClick={() => void deleteStandupBrag(doc.id).catch((err) => setError(err instanceof Error ? err.message : "Failed to delete summary"))}
                       tone="danger"
                       className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                     />

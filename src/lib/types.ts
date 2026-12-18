@@ -232,6 +232,8 @@ export interface ShutdownSummary {
 export interface CompleteShutdownResult {
   review: ShutdownReviewInfo;
   obsidianReport: ObsidianSyncReport | null;
+  /** Set when the review was saved but the Obsidian mirror could not be written. */
+  obsidianError: string | null;
 }
 
 export interface MorningCarryOverPayload {

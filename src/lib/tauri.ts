@@ -1,3 +1,4 @@
+import { toLocalIsoDate } from "./dates";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
@@ -971,6 +972,7 @@ export async function completeShutdown(params: {
         reflection: params.reflection,
       },
       obsidianReport: null,
+      obsidianError: null,
     };
   }
   return invoke<CompleteShutdownResult>("complete_shutdown", {
@@ -997,7 +999,7 @@ export async function exportDbBackup(): Promise<string | null> {
   if (!isTauriRuntime()) {
     throw new Error("SQLite database backup is available in the Tauri desktop app.");
   }
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const today = toLocalIsoDate(new Date()).replace(/-/g, "");
   const dest = await saveDialog({
     title: "Save WorkPulse Database Backup",
     defaultPath: `workpulse-backup-${today}.db`,

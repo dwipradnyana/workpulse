@@ -237,7 +237,7 @@ export function MainCockpit() {
         }
         banners={banners}
       >
-        {activeTab === "today" && <TodayView onWorkdayDateChange={setWorkdayDate} />}
+        {activeTab === "today" && <TodayView onWorkdayDateChange={setWorkdayDate} focusActive={focusState.status !== "idle"} />}
 
         {activeTab === "ai" && (
           <AiAssistantView settings={settings} onOpenSettings={() => setActiveTab("settings")} />

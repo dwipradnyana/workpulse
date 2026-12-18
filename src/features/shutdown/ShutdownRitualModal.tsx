@@ -69,9 +69,11 @@ export function ShutdownRitualModal({
         return;
       }
 
-      const syncInfo = res.obsidianReport
-        ? ` & synced to Obsidian (${res.obsidianReport.written} written)`
-        : "";
+      const syncInfo = res.obsidianError
+        ? `. Saved, but the Obsidian sync failed: ${res.obsidianError}`
+        : res.obsidianReport
+          ? ` & synced to Obsidian (${res.obsidianReport.written} written)`
+          : "";
       onCompleted(`Shutdown Ritual completed${syncInfo}. Have a restful evening!`);
       onClose();
     } catch (err) {
