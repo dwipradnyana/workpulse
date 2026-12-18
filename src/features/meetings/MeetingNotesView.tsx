@@ -13,6 +13,8 @@ import {
 import { Badge, Banner, Button, Card, CardHeader, IconButton, Input, Textarea } from "../../components/ui";
 import { getAiProviderLabel, isAiProviderReady } from "../../lib/aiStatus";
 import { cn } from "../../lib/cn";
+import { buildOfflineMeetingDraft } from "../../lib/meetingDraft";
+import { toLocalIsoDate } from "../../lib/dates";
 import {
   deleteMeetingNote,
   extractMeetingNotes,
@@ -47,34 +49,8 @@ function isUnknownValue(val: string): boolean {
   return UNKNOWN_VALUES.has(val.trim().toLowerCase());
 }
 
-function buildOfflineMeetingDraft(rawText: string) {
-  const lines = rawText
-    .split(/\r?\n/)
-    .map((l) => l.replace(/^[-*•\s]+/, "").trim())
-    .filter(Boolean);
-  const tldr = lines.slice(0, 2).join(" ") || "Meeting summary not filled yet.";
-  const decisions = lines.filter((l) =>
-    /agreed|decide|decision|use|keep|sepakat|putus/i.test(l)
-  );
-  const actionItems: EditableActionItem[] = lines
-    .filter((l) => /please|prepare|check|create|follow|send|todo|action/i.test(l))
-    .map((l) => ({
-      task: l,
-      pic: "not mentioned",
-      deadline: "not mentioned",
-      isMine: false,
-    }));
-
-  return {
-    tldr,
-    decisions,
-    actionItems,
-    followUpDraft: `Hi team, quick summary from our meeting:\n- ${tldr}`,
-  };
-}
-
 export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewProps) {
-  const today = settings?.workdayDate || new Date().toISOString().slice(0, 10);
+  const today = settings?.workdayDate || toLocalIsoDate(new Date());
 
   const [editingMeetingId, setEditingMeetingId] = useState<number | null>(null);
   const [title, setTitle] = useState("Weekly Backend Sync");
@@ -570,7 +546,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                   icon={Trash2}
                   label="Delete"
                   size="sm"
-                  onClick={() => void deleteMeetingNote(m.id)}
+                  onClick={() => void deleteMeetingNote(m.id).catch((err) => setError(err instanceof Error ? err.message : "Failed to delete meeting note"))}
                   tone="danger"
                       className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                 />
