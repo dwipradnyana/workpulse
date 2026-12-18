@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { TitleBar } from "./TitleBar";
 
 export function AppShell({
   sidebar,
@@ -24,18 +25,21 @@ export function AppShell({
   }, [pageKey]);
 
   return (
-    <div className="flex h-screen bg-bg text-fg">
-      {sidebar}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {topBar}
-        <main ref={scrollRef} className="@container flex-1 overflow-y-auto">
-          <div className={cn("mx-auto w-full px-6 py-6", wide ? "max-w-[1120px]" : "max-w-[880px]")}>
-            {banners && <div className="mb-5 flex flex-col gap-2">{banners}</div>}
-            <div key={pageKey} className="wp-fade-in">
-              {children}
+    <div className="flex h-screen flex-col bg-bg text-fg">
+      <TitleBar />
+      <div className="flex min-h-0 flex-1">
+        {sidebar}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {topBar}
+          <main ref={scrollRef} className="@container flex-1 overflow-y-auto">
+            <div className={cn("mx-auto w-full px-6 py-6", wide ? "max-w-[1120px]" : "max-w-[880px]")}>
+              {banners && <div className="mb-5 flex flex-col gap-2">{banners}</div>}
+              <div key={pageKey} className="wp-fade-in">
+                {children}
+              </div>
             </div>
-          </div>
-        </main>
+          </main>
+        </div>
       </div>
     </div>
   );

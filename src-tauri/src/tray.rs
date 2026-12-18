@@ -22,6 +22,7 @@ pub fn show_main(app: &AppHandle) {
             .title("WorkPulse")
             .inner_size(1200.0, 760.0)
             .min_inner_size(880.0, 580.0)
+            .decorations(false)
             .center()
             .build()
     {
