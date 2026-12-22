@@ -49,6 +49,6 @@ Design notes are in [DESIGN.md](DESIGN.md) and [PRD.md](PRD.md).
 Push a version tag; GitHub Actions builds the installers and attaches them to a release.
 
 ```powershell
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```

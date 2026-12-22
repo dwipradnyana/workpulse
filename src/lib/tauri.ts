@@ -245,7 +245,7 @@ export async function healthCheck(): Promise<HealthStatus> {
   if (!isTauriRuntime()) {
     const store = loadPreviewStore();
     return {
-      appVersion: "0.1.0 (browser preview)",
+      appVersion: "0.2.0 (browser preview)",
       dbConnected: false,
       dbPath: "Browser preview (localStorage) — run via Tauri for local SQLite",
       settingsCount: 20,
