@@ -2,12 +2,14 @@ pub mod ai;
 pub mod commands;
 pub mod db;
 pub mod focus;
+#[cfg(windows)]
+mod notification_identity;
 pub mod obsidian;
 #[cfg(test)]
 mod test_support;
 pub mod tray;
 
-use commands::settings::{HotkeyStatus, RuntimeState};
+use commands::settings::{shortcut_not_working, HotkeyStatus, RuntimeState};
 use focus::FocusRuntime;
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
@@ -27,6 +29,10 @@ pub fn run() {
         .setup(|app| {
             let db_state = db::init_db(app.handle())
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+
+            // Before anything below can send a notification.
+            #[cfg(windows)]
+            notification_identity::register(app.handle());
 
             let (saved_hotkey, default_focus_minutes) = {
                 let conn = db_state
@@ -73,11 +79,8 @@ pub fn run() {
                             initial_status.registered = true;
                         }
                         Err(err) => {
-                            let msg = format!(
-                                "Shortcut '{saved_hotkey}' failed to register ({err}). Choose another combination in Settings."
-                            );
-                            eprintln!("Warning: {msg}");
-                            initial_status.error = Some(msg);
+                            eprintln!("Warning: shortcut '{saved_hotkey}' failed to register: {err}");
+                            initial_status.error = Some(shortcut_not_working(&saved_hotkey));
                             let _ = tray::send_notification(
                                 app.handle(),
                                 "Quick Log shortcut isn't working",

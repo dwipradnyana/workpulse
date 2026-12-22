@@ -37,6 +37,7 @@ import {
   updateLog,
   updatePriority,
 } from "../../lib/tauri";
+import { count } from "../../lib/count";
 import { formatLogTime } from "../../lib/dates";
 import { PRESET_TAGS } from "../../lib/tags";
 import type { MorningCarryOverPayload, OnboardingSteps, Priority, WorkLog } from "../../lib/types";
@@ -401,7 +402,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false, hotkey, on
           <Card>
             <CardHeader
               title="Parking Lot"
-              actions={<span className="text-[13px] text-fg-muted tabular-nums">{parkedPriorities.length} items</span>}
+              actions={<span className="text-[13px] text-fg-muted tabular-nums">{count(parkedPriorities.length, "item")}</span>}
             />
 
             {parkedPriorities.length === 0 ? (
@@ -445,7 +446,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false, hotkey, on
         <Card className="flex flex-col @[960px]:col-span-7">
           <CardHeader
             title="Today's Work Log"
-            actions={<span className="text-[13px] text-fg-muted tabular-nums">{logs.length} entries</span>}
+            actions={<span className="text-[13px] text-fg-muted tabular-nums">{count(logs.length, "entry", "entries")}</span>}
           />
 
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by tag">

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { Banner, Button, Dialog, Field, Input, Textarea } from "../../components/ui";
 import { cn } from "../../lib/cn";
+import { count } from "../../lib/count";
 import { formatWorkdayLabel } from "../../lib/dates";
 import { errorText } from "../../lib/errorText";
 import {
@@ -102,7 +103,7 @@ export function ShutdownRitualModal({
   const workdayDate = summary?.workdayDate ?? targetDate;
   const metrics = [
     { value: summary ? `${summary.prioritiesDone + doneIds.length} / ${summary.prioritiesTotal}` : "—", label: "Priorities done" },
-    { value: summary ? `${summary.logsCount} logs` : "—", label: "Logged today" },
+    { value: summary ? count(summary.logsCount, "log") : "—", label: "Logged today" },
     { value: summary ? `${summary.focusMinutesTotal} min` : "—", label: "Focus time" },
   ];
 

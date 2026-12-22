@@ -74,7 +74,7 @@ function Section({
       {children}
       {/* Below the controls, so a message can't move a button away while it is being clicked. */}
       {mine && mine.tone !== "saved" && (
-        <Banner tone={mine.tone === "error" ? "danger" : "success"} className="mt-3 break-words">
+        <Banner reveal tone={mine.tone === "error" ? "danger" : "success"} className="mt-3 break-words">
           {mine.text}
         </Banner>
       )}

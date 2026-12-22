@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { SearchX, Search } from "lucide-react";
 import { Card, EmptyState, FilterChip, Input, LogText } from "../../components/ui";
 import { searchLogs, subscribeDataChanged } from "../../lib/tauri";
+import { count } from "../../lib/count";
 import { formatLogTime, formatWorkdayLabel } from "../../lib/dates";
 import { PRESET_TAGS } from "../../lib/tags";
 import type { WorkLog } from "../../lib/types";
@@ -91,7 +92,7 @@ export function HistoryView() {
         </div>
 
         <p className="text-[13px] text-fg-muted" aria-live="polite">
-          {loading ? "Searching..." : `${results.length} ${results.length === 1 ? "result" : "results"}`}
+          {loading ? "Searching..." : count(results.length, "result")}
         </p>
       </div>
 

@@ -272,6 +272,19 @@ pub fn delete_ai_api_key(
     get_settings(db, runtime)
 }
 
+pub fn shortcut_not_working(shortcut: &str) -> String {
+    format!("The shortcut {shortcut} isn't working. Another app may be using it, so choose a different one.")
+}
+
+/// A shortcut that can't be used leaves the previous one in place.
+fn status_after_failed_change(prev: String, prev_works: bool) -> HotkeyStatus {
+    HotkeyStatus {
+        registered: prev_works,
+        error: (!prev_works).then(|| shortcut_not_working(&prev)),
+        shortcut: prev,
+    }
+}
+
 #[tauri::command]
 pub fn update_hotkey(
     app: AppHandle,
@@ -295,19 +308,14 @@ pub fn update_hotkey(
                 .map_err(|_| "Database lock poisoned".to_string())?;
             get_setting(&conn, "hotkey", "Ctrl+Alt+Space")
         };
-        if let Ok(prev_parsed) = prev.parse::<Shortcut>() {
-            let _ = manager.register(prev_parsed);
-        }
-
-        let status = HotkeyStatus {
-            shortcut: trimmed.clone(),
-            registered: false,
-            error: Some(format!("Shortcut conflicts with another app or was rejected by the OS: {err}")),
-        };
+        let prev_works = prev
+            .parse::<Shortcut>()
+            .is_ok_and(|parsed| manager.register(parsed).is_ok());
         if let Ok(mut guard) = runtime.hotkey_status.lock() {
-            *guard = status.clone();
+            *guard = status_after_failed_change(prev, prev_works);
         }
-        return Err(status.error.unwrap_or_else(|| "Failed to register shortcut.".to_string()));
+        eprintln!("Warning: shortcut '{trimmed}' failed to register: {err}");
+        return Err(shortcut_not_working(&trimmed));
     }
 
     {
@@ -338,4 +346,20 @@ pub fn consume_shutdown_prompt(runtime: State<'_, RuntimeState>) -> Option<Shutd
         .lock()
         .ok()
         .and_then(|mut guard| guard.take())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rejected_shortcut_leaves_the_previous_one_working() {
+        let status = status_after_failed_change("Ctrl+Shift+L".into(), true);
+        assert!(status.registered);
+        assert_eq!((status.shortcut.as_str(), status.error), ("Ctrl+Shift+L", None));
+
+        let status = status_after_failed_change("Ctrl+Shift+L".into(), false);
+        assert!(!status.registered);
+        assert!(status.error.unwrap().contains("Ctrl+Shift+L"));
+    }
 }

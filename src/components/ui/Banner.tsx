@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "../../lib/cn";
 
@@ -23,19 +23,28 @@ export function Banner({
   children,
   action,
   onDismiss,
+  reveal,
   className,
 }: {
   tone: BannerTone;
   children: ReactNode;
   action?: ReactNode;
   onDismiss?: () => void;
+  /** Scroll it into view when it appears: for results shown below the button that was clicked. */
+  reveal?: boolean;
   className?: string;
 }) {
   const { box, icon: Icon } = toneStyles[tone];
+  const element = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reveal) element.current?.scrollIntoView({ block: "nearest" });
+  }, [reveal, children]);
+
   return (
     <div
+      ref={element}
       role={tone === "danger" ? "alert" : "status"}
-      className={cn("flex items-start gap-3 rounded-card border px-4 py-3 text-sm text-fg-secondary", box, className)}
+      className={cn("flex scroll-my-6 items-start gap-3 rounded-card border px-4 py-3 text-sm text-fg-secondary", box, className)}
     >
       <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", iconColor[tone])} />
       <div className="min-w-0 flex-1">{children}</div>
