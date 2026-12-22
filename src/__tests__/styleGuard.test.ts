@@ -24,3 +24,15 @@ describe("style guard: migrated files use design tokens only", () => {
     });
   }
 });
+
+/** `cn` doesn't merge classes, so a second colour on a button loses or wins by CSS order. Use variant/tone. */
+describe("style guard: buttons take their colours from variant and tone", () => {
+  for (const file of expand("src").filter((path) => path.endsWith(".tsx"))) {
+    test(file, () => {
+      const buttons = readFileSync(file, "utf8").match(/<(?:Icon)?Button\b(?:=>|[^>])*>/g) ?? [];
+      for (const button of buttons) {
+        expect(button).not.toMatch(/className=(?:"|\{")[^"]*(?<![\w\]:-])(?:bg|text)-(?:accent|surface|fg|hover|danger|success|warning)/);
+      }
+    });
+  }
+});

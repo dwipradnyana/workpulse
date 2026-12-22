@@ -4,7 +4,9 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* ── Raw design tokens (spec §5.1) ─────────────────────────────── */
+/* ── Raw design tokens (spec §5.1) ───────────────────────────────
+   --accent fills buttons and colours icons; orange text uses --accent-text.
+   --brand is the logo only. Text contrast is checked by contrast.test.ts. */
 :root,
 [data-theme="light"] {
   color-scheme: light;
@@ -17,15 +19,18 @@
   --border-strong: #d4d1c4;
   --fg: #1f1e1d;
   --fg-secondary: #3d3d3a;
-  --fg-muted: #6b6a65;
-  --fg-subtle: #8f8d85;
-  --accent: #c96442;
-  --accent-hover: #b5573a;
+  --fg-muted: #5c5b56;
+  --fg-subtle: #686660;
+  --brand: #c96442;
+  --brand-fg: #faf9f5;
+  --accent: #b5573a;
+  --accent-hover: #a04a30;
+  --accent-text: #a04a30;
   --accent-fg: #ffffff;
   --accent-soft: rgb(201 100 66 / 0.1);
-  --success: #4d7c4f;
+  --success: #457047;
   --success-soft: rgb(77 124 79 / 0.1);
-  --warning: #a86b12;
+  --warning: #8d5a0c;
   --warning-soft: rgb(168 107 18 / 0.1);
   --danger: #b4412f;
   --danger-soft: rgb(180 65 47 / 0.1);
@@ -45,17 +50,20 @@
   --border-strong: #52504b;
   --fg: #f5f4ee;
   --fg-secondary: #dddad0;
-  --fg-muted: #a6a39a;
-  --fg-subtle: #7d7a72;
+  --fg-muted: #b8b5ab;
+  --fg-subtle: #a6a39a;
+  --brand: #c96442;
+  --brand-fg: #faf9f5;
   --accent: #d97757;
   --accent-hover: #e08a6d;
-  --accent-fg: #ffffff;
+  --accent-text: #e99c83;
+  --accent-fg: #1f1e1d;
   --accent-soft: rgb(217 119 87 / 0.14);
-  --success: #7fb77e;
+  --success: #86bd85;
   --success-soft: rgb(127 183 126 / 0.14);
   --warning: #e0a84b;
   --warning-soft: rgb(224 168 75 / 0.14);
-  --danger: #e5735f;
+  --danger: #f29384;
   --danger-soft: rgb(229 115 95 / 0.14);
   --ring: rgb(217 119 87 / 0.45);
   --overlay-shadow: 0 8px 30px rgb(0 0 0 / 0.4);
@@ -75,8 +83,11 @@
   --color-fg-secondary: var(--fg-secondary);
   --color-fg-muted: var(--fg-muted);
   --color-fg-subtle: var(--fg-subtle);
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-fg);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
   --color-success: var(--success);

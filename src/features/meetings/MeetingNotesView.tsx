@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -13,6 +13,17 @@ import {
 import { Badge, Banner, Button, Card, CardHeader, IconButton, Input, Textarea } from "../../components/ui";
 import { getAiProviderLabel, isAiProviderReady } from "../../lib/aiStatus";
 import { cn } from "../../lib/cn";
+import { deleteWithUndo } from "../../lib/deleteWithUndo";
+import {
+  BLANK_MEETING,
+  markPromoted,
+  meetingDraft,
+  meetingHasOutput,
+  unlinkMeeting,
+  type EditableActionItem,
+  type MeetingEditor,
+} from "../../lib/editors";
+import { errorText } from "../../lib/errorText";
 import { buildOfflineMeetingDraft } from "../../lib/meetingDraft";
 import { toLocalIsoDate } from "../../lib/dates";
 import {
@@ -28,15 +39,8 @@ import type {
   AppSettings,
   MeetingNoteRecord,
 } from "../../lib/types";
-
-interface EditableActionItem {
-  persistedId?: number;
-  promotedPriorityId?: number | null;
-  task: string;
-  pic: string;
-  deadline: string;
-  isMine: boolean;
-}
+import { undoToasts } from "../../lib/undoToasts";
+import { replaceWithUndo, useDraft } from "../../lib/useDraft";
 
 interface MeetingNotesViewProps {
   settings: AppSettings | null;
@@ -49,23 +53,45 @@ function isUnknownValue(val: string): boolean {
   return UNKNOWN_VALUES.has(val.trim().toLowerCase());
 }
 
+function toEditor(record: MeetingNoteRecord): MeetingEditor {
+  return {
+    id: record.id,
+    title: record.title,
+    meetingDate: record.meetingDate,
+    rawInput: record.rawInput,
+    tldr: record.tldr,
+    decisions: record.decisions,
+    followUpDraft: record.followUpDraft,
+    actionItems: record.actionItems.map((it: ActionItemRecord) => ({
+      persistedId: it.id,
+      promotedPriorityId: it.promotedPriorityId,
+      task: it.task,
+      pic: isUnknownValue(it.pic) ? "not mentioned" : it.pic,
+      deadline: isUnknownValue(it.deadline) ? "not mentioned" : it.deadline,
+      isMine: it.isMine,
+    })),
+    sourceLabel: "Loaded from SQLite",
+  };
+}
+
 export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewProps) {
   const today = settings?.workdayDate || toLocalIsoDate(new Date());
 
-  const [editingMeetingId, setEditingMeetingId] = useState<number | null>(null);
-  const [title, setTitle] = useState("Weekly Backend Sync");
-  const [meetingDate, setMeetingDate] = useState(today);
-  const [rawInput, setRawInput] = useState("");
+  const { value: editor, stored } = useDraft(meetingDraft);
+  const { title, rawInput, tldr, decisions, actionItems, followUpDraft, sourceLabel } = editor;
+  const editingMeetingId = editor.id;
+  const meetingDate = editor.meetingDate || today;
+  const titleRef = useRef<HTMLInputElement>(null);
 
-  const [tldr, setTldr] = useState("");
-  const [decisions, setDecisions] = useState<string[]>([]);
-  const [actionItems, setActionItems] = useState<EditableActionItem[]>([]);
-  const [followUpDraft, setFollowUpDraft] = useState("");
+  const setDecisions = (change: (prev: string[]) => string[]) =>
+    meetingDraft.patch((v) => ({ decisions: change(v.decisions) }));
+  const setActionItems = (change: (prev: EditableActionItem[]) => EditableActionItem[]) =>
+    meetingDraft.patch((v) => ({ actionItems: change(v.actionItems) }));
 
   const [savedMeetings, setSavedMeetings] = useState<MeetingNoteRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [schemaBadge, setSchemaBadge] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
+  const [promotingId, setPromotingId] = useState<number | null>(null);
   const [copiedFollowUp, setCopiedFollowUp] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -98,35 +124,46 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
     return () => unlisten?.();
   }, [loadMeetings]);
 
+  /** Edits made to the previous output are replaced, so they can be brought back. */
+  const applyExtracted = (output: Partial<MeetingEditor>) =>
+    replaceWithUndo(
+      meetingDraft,
+      "Previous output replaced",
+      () => meetingDraft.patch(output),
+      meetingHasOutput(meetingDraft.get().value),
+    );
+
   const handleExtractAi = async () => {
     if (!rawInput.trim() || extracting) return;
     setError(null);
     setStatusMsg(null);
     setExtracting(true);
+    const requestedFor = editingMeetingId;
     try {
       const res = await extractMeetingNotes({
         title,
         meetingDate,
         rawText: rawInput,
       });
-      setTldr(res.tldr);
-      setDecisions(res.decisions);
-      setActionItems(
-        res.actionItems.map((it) => ({
+      if (meetingDraft.get().value.id !== requestedFor) {
+        undoToasts.notify("Another meeting was opened, so the AI summary wasn't added.");
+        return;
+      }
+      applyExtracted({
+        tldr: res.tldr,
+        decisions: res.decisions,
+        actionItems: res.actionItems.map((it) => ({
           task: it.task,
           pic: it.pic || "not mentioned",
           deadline: it.deadline || "not mentioned",
           isMine: false,
-        }))
-      );
-      setFollowUpDraft(res.followUpDraft);
-      setSchemaBadge(
-        res.retriesUsed > 0
-          ? `Valid JSON Schema (${res.retriesUsed}x repair)`
-          : "Valid JSON Schema"
-      );
+        })),
+        followUpDraft: res.followUpDraft,
+        sourceLabel:
+          res.retriesUsed > 0 ? `Valid JSON Schema (${res.retriesUsed}x repair)` : "Valid JSON Schema",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to extract meeting notes");
+      setError(errorText(err, "Failed to extract meeting notes"));
     } finally {
       setExtracting(false);
     }
@@ -135,38 +172,19 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
   const handleExtractOffline = () => {
     if (!rawInput.trim()) return;
     setError(null);
-    const draft = buildOfflineMeetingDraft(rawInput);
-    setTldr(draft.tldr);
-    setDecisions(draft.decisions);
-    setActionItems(draft.actionItems);
-    setFollowUpDraft(draft.followUpDraft);
-    setSchemaBadge("Offline Template");
+    applyExtracted({ ...buildOfflineMeetingDraft(rawInput), sourceLabel: "Offline Template" });
   };
 
-  const loadIntoEditor = (record: MeetingNoteRecord) => {
-    setEditingMeetingId(record.id);
-    setTitle(record.title);
-    setMeetingDate(record.meetingDate);
-    setRawInput(record.rawInput);
-    setTldr(record.tldr);
-    setDecisions(record.decisions);
-    setFollowUpDraft(record.followUpDraft);
-    setActionItems(
-      record.actionItems.map((it: ActionItemRecord) => ({
-        persistedId: it.id,
-        promotedPriorityId: it.promotedPriorityId,
-        task: it.task,
-        pic: isUnknownValue(it.pic) ? "not mentioned" : it.pic,
-        deadline: isUnknownValue(it.deadline) ? "not mentioned" : it.deadline,
-        isMine: it.isMine,
-      }))
-    );
-    setSchemaBadge("Loaded from SQLite");
+  const openMeeting = (record: MeetingNoteRecord) => {
+    setError(null);
+    setStatusMsg(null);
+    replaceWithUndo(meetingDraft, "Unsaved meeting notes closed", () => meetingDraft.load(toEditor(record)));
   };
 
   const handleSaveToSqlite = async () => {
     if (!title.trim()) {
-      setError("Meeting title cannot be empty.");
+      setError("Add a meeting title before saving.");
+      titleRef.current?.focus();
       return;
     }
     setError(null);
@@ -187,12 +205,13 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
             pic: a.pic || "not mentioned",
             deadline: a.deadline || "not mentioned",
             isMine: a.isMine,
+            promotedPriorityId: a.promotedPriorityId,
           })),
       });
-      loadIntoEditor(saved);
+      meetingDraft.load(toEditor(saved));
       setStatusMsg("Meeting notes & action items saved to SQLite (FTS5 indexed).");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save meeting notes");
+      setError(errorText(err, "Failed to save meeting notes"));
     }
   };
 
@@ -201,12 +220,16 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
       setError("Save meeting notes to SQLite first before promoting an action item.");
       return;
     }
+    if (promotingId !== null) return;
     setError(null);
+    setPromotingId(item.persistedId);
     try {
-      await promoteActionItem(item.persistedId);
+      markPromoted(item.persistedId, await promoteActionItem(item.persistedId));
       setStatusMsg(`"${item.task}" promoted to today's Top Priorities.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to promote action item");
+      setError(errorText(err, "Failed to promote action item"));
+    } finally {
+      setPromotingId(null);
     }
   };
 
@@ -218,14 +241,20 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
   };
 
   const resetEditor = () => {
-    setEditingMeetingId(null);
-    setTitle("New Meeting");
-    setRawInput("");
-    setTldr("");
-    setDecisions([]);
-    setActionItems([]);
-    setFollowUpDraft("");
-    setSchemaBadge(null);
+    setError(null);
+    setStatusMsg(null);
+    replaceWithUndo(meetingDraft, "Unsaved meeting notes closed", () => meetingDraft.load(BLANK_MEETING));
+  };
+
+  const handleDelete = async (m: MeetingNoteRecord) => {
+    setError(null);
+    try {
+      await deleteWithUndo("meeting", { id: m.id, label: m.title }, deleteMeetingNote);
+      // Text still open in the editor stays, and would be saved as a new meeting.
+      if (meetingDraft.get().value.id === m.id) meetingDraft.patch(unlinkMeeting);
+    } catch (err) {
+      setError(errorText(err, "Failed to delete meeting note"));
+    }
   };
 
   const sectionLabel = "text-[13px] font-medium text-fg-secondary";
@@ -258,7 +287,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
             className="mb-1"
             title="Raw meeting notes"
             actions={
-              editingMeetingId ? (
+              editingMeetingId || stored ? (
                 <Button size="sm" variant="ghost" icon={Plus} onClick={resetEditor}>
                   New
                 </Button>
@@ -269,8 +298,9 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
           <div className="flex gap-2">
             <div className="min-w-0 flex-1">
               <Input
+                ref={titleRef}
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => meetingDraft.patch({ title: e.target.value })}
                 placeholder="Meeting title..."
                 aria-label="Meeting title"
                 className="font-medium"
@@ -280,7 +310,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
               <Input
                 type="date"
                 value={meetingDate}
-                onChange={(e) => setMeetingDate(e.target.value)}
+                onChange={(e) => meetingDraft.patch({ meetingDate: e.target.value })}
                 aria-label="Meeting date"
               />
             </div>
@@ -289,7 +319,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
           <Textarea
             rows={16}
             value={rawInput}
-            onChange={(e) => setRawInput(e.target.value)}
+            onChange={(e) => meetingDraft.patch({ rawInput: e.target.value })}
             placeholder={`Paste raw meeting notes here...\nExample:\n- Agreed on using SQLite FTS5 for instant search\n- Alex to prepare retry endpoint by Friday`}
             className="flex-1"
           />
@@ -309,6 +339,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
               Offline
             </Button>
           </div>
+          {stored && <p className="text-xs text-fg-muted">Draft saved on this PC</p>}
         </Card>
 
         {/* Right: structured output */}
@@ -317,7 +348,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
             className="mb-0"
             title="Structured output"
             description="Everything here is editable before you save."
-            actions={schemaBadge ? <Badge tone="success">✓ {schemaBadge}</Badge> : undefined}
+            actions={sourceLabel ? <Badge tone="success">✓ {sourceLabel}</Badge> : undefined}
           />
 
           <div>
@@ -326,7 +357,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
               rows={2}
               autoGrow
               value={tldr}
-              onChange={(e) => setTldr(e.target.value)}
+              onChange={(e) => meetingDraft.patch({ tldr: e.target.value })}
               placeholder="2–3 sentence meeting summary..."
               className="mt-1.5"
             />
@@ -461,7 +492,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                         </div>
 
                         {item.persistedId && !item.promotedPriorityId ? (
-                          <Button size="sm" variant="ghost" icon={ArrowUpRight} onClick={() => void handlePromote(item)} tone="accent">
+                          <Button size="sm" variant="ghost" icon={ArrowUpRight} disabled={promotingId !== null} onClick={() => void handlePromote(item)} tone="accent">
                             Promote to Priority
                           </Button>
                         ) : item.promotedPriorityId ? (
@@ -493,7 +524,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
               rows={3}
               autoGrow
               value={followUpDraft}
-              onChange={(e) => setFollowUpDraft(e.target.value)}
+              onChange={(e) => meetingDraft.patch({ followUpDraft: e.target.value })}
               placeholder="Follow-up message draft for Slack/Teams/Email..."
               className="mt-1.5"
             />
@@ -533,7 +564,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
           <ul className="-mx-2 space-y-0.5">
             {savedMeetings.map((m) => (
               <li key={m.id} className="group flex items-center justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-hover">
-                <button type="button" onClick={() => loadIntoEditor(m)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <button type="button" onClick={() => openMeeting(m)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <FileText className="h-4 w-4 shrink-0 text-accent" />
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium text-fg">{m.title}</div>
@@ -546,7 +577,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                   icon={Trash2}
                   label="Delete"
                   size="sm"
-                  onClick={() => void deleteMeetingNote(m.id).catch((err) => setError(err instanceof Error ? err.message : "Failed to delete meeting note"))}
+                  onClick={() => void handleDelete(m)}
                   tone="danger"
                       className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                 />

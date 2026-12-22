@@ -1,8 +1,8 @@
 pub mod idle_win;
 
-use crate::commands::settings::RuntimeState;
+use crate::commands::settings::{RuntimeState, ShutdownPrompt};
 use crate::db::{current_workday_for_conn, get_setting, DbState};
-use crate::tray::{send_notification, set_tray_tooltip, show_main};
+use crate::tray::{send_notification, set_tray_tooltip};
 use chrono::{DateTime, Datelike, Local, NaiveTime, Utc, Weekday};
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
@@ -99,6 +99,19 @@ pub fn load_pending_recovery(db: &DbState) -> Option<FocusRecoveryInfo> {
     Some(row)
 }
 
+/// A gap this long between two 1-second ticks means the PC slept or hibernated.
+fn is_sleep_gap(seconds_since_last_tick: i64) -> bool {
+    seconds_since_last_tick > 15
+}
+
+/// Adds one focused second and returns true once the planned time is reached.
+fn advance_one_second(snap: &mut FocusSnapshot) -> bool {
+    snap.accumulated_active_seconds += 1;
+    let total = snap.planned_minutes * 60;
+    snap.remaining_seconds = (total - snap.accumulated_active_seconds).max(0);
+    snap.accumulated_active_seconds >= total
+}
+
 pub fn emit_focus_tick(app: &AppHandle, snapshot: &FocusSnapshot) {
     let _ = app.emit("focus:tick", snapshot);
 }
@@ -152,7 +165,7 @@ pub fn spawn_focus_ticker(app: AppHandle) {
             };
 
             // Detect OS sleep / hibernation gap (> 15s between 1s ticks).
-            if jumped_seconds > 15 {
+            if is_sleep_gap(jumped_seconds) {
                 pause_from_background(&app, &runtime, &db, "sleep", "Focus Session Paused (Sleep)", "Your PC went to sleep or hibernated. Focus timer was paused automatically.");
                 continue;
             }
@@ -185,11 +198,7 @@ pub fn spawn_focus_ticker(app: AppHandle) {
                 if snap.status != "running" {
                     continue;
                 }
-                snap.accumulated_active_seconds += 1;
-                let total = snap.planned_minutes * 60;
-                snap.remaining_seconds = (total - snap.accumulated_active_seconds).max(0);
-
-                if snap.accumulated_active_seconds >= total {
+                if advance_one_second(&mut snap) {
                     completed_session =
                         snap.session_id.map(|id| (id, snap.planned_minutes, snap.priority_title.clone()));
                 }
@@ -305,21 +314,19 @@ pub fn spawn_focus_ticker(app: AppHandle) {
     });
 }
 
-fn pause_from_background(
-    app: &AppHandle,
+/// Pauses a running session in memory and SQLite. Returns None when nothing was running.
+pub(crate) fn mark_paused(
     runtime: &FocusRuntime,
     db: &DbState,
     reason: &str,
-    notif_title: &str,
-    notif_body: &str,
-) {
+) -> Option<FocusSnapshot> {
     let updated_snap = {
         let mut snap = match runtime.active.lock() {
             Ok(s) => s,
-            Err(_) => return,
+            Err(_) => return None,
         };
         if snap.status != "running" {
-            return;
+            return None;
         }
         snap.status = "paused".to_string();
         snap.pause_reason = Some(reason.to_string());
@@ -339,6 +346,21 @@ fn pause_from_background(
             );
         }
     }
+
+    Some(updated_snap)
+}
+
+fn pause_from_background(
+    app: &AppHandle,
+    runtime: &FocusRuntime,
+    db: &DbState,
+    reason: &str,
+    notif_title: &str,
+    notif_body: &str,
+) {
+    let Some(updated_snap) = mark_paused(runtime, db, reason) else {
+        return;
+    };
 
     set_tray_tooltip(
         app,
@@ -402,15 +424,101 @@ fn check_shutdown_reminder(app: &AppHandle, db: &DbState, runtime: &RuntimeState
         *last_guard = Some(workday_date.clone());
     }
 
-    if let Ok(mut pending) = runtime.pending_shutdown_date.lock() {
-        *pending = Some(workday_date.clone());
+    // Only a notification: opening the window here would take the keyboard away from
+    // whatever the user is doing. The app shows a banner once they open it.
+    let prompt = ShutdownPrompt { date: workday_date, open_now: false };
+    if let Ok(mut pending) = runtime.pending_shutdown.lock() {
+        *pending = Some(prompt.clone());
     }
-
     let _ = send_notification(
         app,
-        "Time for Shutdown Ritual",
-        "Review today's progress, park remaining tasks, and wrap up your workday.",
+        "Ready to wrap up your day?",
+        "Open WorkPulse when it suits you to review today and leave a note for tomorrow.",
     );
-    show_main(app);
-    let _ = app.emit("shutdown:prompt", serde_json::json!({ "date": workday_date }));
+    let _ = app.emit("shutdown:prompt", prompt);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::test_db;
+
+    fn insert_session(db: &DbState, status: &str, secs: i64) -> i64 {
+        let conn = db.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO focus_sessions (planned_minutes, accumulated_active_seconds, status, started_at)
+             VALUES (25, ?1, ?2, '2026-12-16T02:00:00Z')",
+            params![secs, status],
+        )
+        .expect("insert focus session");
+        conn.last_insert_rowid()
+    }
+
+    fn running(session_id: i64, secs: i64) -> FocusRuntime {
+        let rt = FocusRuntime::idle_with_recovery(25, None);
+        {
+            let mut snap = rt.active.lock().unwrap();
+            snap.session_id = Some(session_id);
+            snap.status = "running".to_string();
+            snap.accumulated_active_seconds = secs;
+        }
+        rt
+    }
+
+    #[test]
+    fn unfinished_sessions_are_offered_for_recovery_after_a_restart() {
+        for status in ["running", "paused"] {
+            let db = test_db();
+            let id = insert_session(&db, status, 600);
+
+            let info = load_pending_recovery(&db).expect("recovery offered");
+
+            assert_eq!(info.session_id, id);
+            assert_eq!(info.accumulated_active_seconds, 600);
+        }
+    }
+
+    #[test]
+    fn finished_sessions_are_not_offered_for_recovery() {
+        let db = test_db();
+        insert_session(&db, "completed", 1500);
+        insert_session(&db, "interrupted", 60);
+
+        assert!(load_pending_recovery(&db).is_none());
+    }
+
+    #[test]
+    fn going_to_sleep_pauses_the_session_and_saves_its_progress() {
+        let db = test_db();
+        let id = insert_session(&db, "running", 0);
+        let rt = running(id, 432);
+
+        let snap = mark_paused(&rt, &db, "sleep").expect("was running");
+
+        assert_eq!(snap.status, "paused");
+        assert_eq!(snap.pause_reason.as_deref(), Some("sleep"));
+        let info = load_pending_recovery(&db).expect("still recoverable");
+        assert_eq!(info.accumulated_active_seconds, 432);
+        // A second trigger while already paused must do nothing.
+        assert!(mark_paused(&rt, &db, "idle").is_none());
+        assert_eq!(rt.active.lock().unwrap().pause_reason.as_deref(), Some("sleep"));
+    }
+
+    #[test]
+    fn only_a_gap_longer_than_15_seconds_counts_as_sleep() {
+        assert!(!is_sleep_gap(1));
+        assert!(!is_sleep_gap(15));
+        assert!(is_sleep_gap(16));
+    }
+
+    #[test]
+    fn a_session_completes_exactly_at_its_planned_length() {
+        let rt = running(1, 25 * 60 - 2);
+        let mut snap = rt.active.lock().unwrap();
+
+        assert!(!advance_one_second(&mut snap));
+        assert_eq!(snap.remaining_seconds, 1);
+        assert!(advance_one_second(&mut snap));
+        assert_eq!(snap.remaining_seconds, 0);
+    }
 }

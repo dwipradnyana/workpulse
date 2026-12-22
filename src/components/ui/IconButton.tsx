@@ -7,7 +7,7 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   icon: LucideIcon;
   label: string;
   size?: "sm" | "md";
-  variant?: "ghost" | "secondary";
+  variant?: "ghost" | "secondary" | "primary";
   tone?: ButtonTone;
 }
 

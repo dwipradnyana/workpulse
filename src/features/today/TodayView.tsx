@@ -15,6 +15,8 @@ import {
   Tooltip,
 } from "../../components/ui";
 import { cn } from "../../lib/cn";
+import { deleteWithUndo } from "../../lib/deleteWithUndo";
+import { errorText } from "../../lib/errorText";
 import { getGreeting } from "../../lib/greeting";
 import {
   createLog,
@@ -75,7 +77,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       const coData = await getMorningCarryover();
       setCarryOver(coData);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load Today view");
+      setError(errorText(err, "Failed to load Today view"));
     }
   }, [onWorkdayDateChange, tagFilter]);
 
@@ -87,7 +89,13 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
     }).then((fn) => {
       unlisten = fn;
     });
-    return () => unlisten?.();
+    // The app can stay open overnight: pick up the new workday when the user returns.
+    const onFocus = () => void refreshAll();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      unlisten?.();
+      window.removeEventListener("focus", onFocus);
+    };
   }, [refreshAll]);
 
   const handleAddPriority = async (e: React.FormEvent) => {
@@ -98,7 +106,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       await createPriority(newPriorityTitle, workdayDate || undefined);
       setNewPriorityTitle("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add priority");
+      setError(errorText(err, "Failed to add priority"));
     }
   };
 
@@ -109,7 +117,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       await updatePriority(id, editingPriorityTitle);
       setEditingPriorityId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update priority");
+      setError(errorText(err, "Failed to update priority"));
     }
   };
 
@@ -125,7 +133,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       });
       setNewLogContent("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add log");
+      setError(errorText(err, "Failed to add log"));
     }
   };
 
@@ -140,7 +148,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       });
       setEditingLogId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update log");
+      setError(errorText(err, "Failed to update log"));
     }
   };
 
@@ -149,19 +157,20 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
     try {
       await promotePriority(id, workdayDate || undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to promote priority");
+      setError(errorText(err, "Failed to promote priority"));
     }
   };
 
   /** Runs a one-click action and shows its error instead of dropping it. */
   const run = (action: () => Promise<unknown>, fallback: string) => {
     setError(null);
-    void action().catch((err) => setError(err instanceof Error ? err.message : fallback));
+    void action().catch((err) => setError(errorText(err, fallback)));
   };
 
   const doneCount = todayPriorities.filter((p) => p.status === "done").length;
 
-  const todayFull = todayPriorities.length >= 3;
+  // Finished priorities make room for new ones.
+  const todayFull = todayPriorities.length - doneCount >= 3;
 
   return (
     <div className="space-y-6">
@@ -176,11 +185,52 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       {carryOver && (
         <MorningCarryOverBanner
           carryOver={carryOver}
-          todayCount={todayPriorities.length}
+          todayFull={todayFull}
           onUpdated={() => void refreshAll()}
           onError={(msg) => setError(msg)}
         />
       )}
+
+      {/* Logging is the most frequent action, so it stays above the fold at any window size. */}
+      <form
+        onSubmit={(e) => void handleAddLog(e)}
+        className="rounded-card border border-border-strong bg-surface p-2 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-ring"
+      >
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={newLogContent}
+            onChange={(e) => setNewLogContent(e.target.value)}
+            placeholder="Log what you just finished, a #blocker, or a #win..."
+            aria-label="New log entry"
+            className="h-9 min-w-0 flex-1 bg-transparent px-2 text-sm text-fg outline-none placeholder:text-fg-subtle"
+          />
+          <IconButton
+            type="submit"
+            icon={SendHorizontal}
+            label="Add Log"
+            variant="primary"
+          />
+        </div>
+        <div className="mt-1 flex items-center gap-2 px-1 text-[13px] text-fg-muted">
+          <ListTodo className="h-3.5 w-3.5 shrink-0" />
+          <span className="shrink-0">Link to priority</span>
+          <Select
+            size="sm"
+            value={newLogPriorityId}
+            onChange={(e) => setNewLogPriorityId(e.target.value === "" ? "" : Number(e.target.value))}
+            wrapperClassName="min-w-0 max-w-[260px]"
+            className="truncate border-transparent bg-transparent hover:border-border"
+          >
+            <option value="">Unlinked</option>
+            {todayPriorities.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </form>
 
       <div className="grid gap-5 @[960px]:grid-cols-12">
         {/* Left column: Top 3 Priorities + Parking Lot */}
@@ -278,10 +328,10 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                           />
                         </Tooltip>
                         {!isDone && (
-                          <Tooltip content="Park for tomorrow">
+                          <Tooltip content="Move to Parking Lot">
                             <IconButton
                               icon={Archive}
-                              label="Park for tomorrow"
+                              label="Move to Parking Lot"
                               size="sm"
                               onClick={() => run(() => parkPriority(item.id), "Failed to park priority")}
                             />
@@ -292,7 +342,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                             icon={Trash2}
                             label="Delete"
                             size="sm"
-                            onClick={() => run(() => deletePriority(item.id), "Failed to delete priority")}
+                            onClick={() => run(() => deleteWithUndo("priority", { id: item.id, label: item.title }, deletePriority), "Failed to delete priority")}
                             tone="danger"
                           />
                         </Tooltip>
@@ -303,7 +353,9 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
               })}
             </ul>
 
-            {!todayFull && (
+            {todayFull ? (
+              <p className="mt-3 px-2 text-[13px] text-fg-muted">Finish or park one to add another.</p>
+            ) : (
               <form onSubmit={(e) => void handleAddPriority(e)} className="mt-3 flex gap-2">
                 <Input
                   value={newPriorityTitle}
@@ -340,7 +392,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                         icon={ArrowUpRight}
                         disabled={todayFull}
                         onClick={() => void handlePromote(item.id)}
-                        title={todayFull ? "Today is full (max 3)" : "Promote to Today"}
+                        title={todayFull ? "Finish or park one of today's 3 first" : "Promote to Today"}
                         tone="accent"
                       >
                         Promote
@@ -349,7 +401,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                         icon={Trash2}
                         label="Delete"
                         size="sm"
-                        onClick={() => run(() => deletePriority(item.id), "Failed to delete priority")}
+                        onClick={() => run(() => deleteWithUndo("priority", { id: item.id, label: item.title }, deletePriority), "Failed to delete priority")}
                         tone="danger"
                       />
                     </div>
@@ -367,48 +419,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
             actions={<span className="text-[13px] text-fg-muted tabular-nums">{logs.length} entries</span>}
           />
 
-          <form
-            onSubmit={(e) => void handleAddLog(e)}
-            className="rounded-card border border-border bg-bg p-2 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-ring"
-          >
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={newLogContent}
-                onChange={(e) => setNewLogContent(e.target.value)}
-                placeholder="Log what you just finished, a #blocker, or a #win..."
-                aria-label="New log entry"
-                className="h-9 min-w-0 flex-1 bg-transparent px-2 text-sm text-fg outline-none placeholder:text-fg-subtle"
-              />
-              <IconButton
-                type="submit"
-                icon={SendHorizontal}
-                label="Add Log"
-                variant="secondary"
-                className="border-0 bg-accent text-accent-fg hover:bg-accent-hover"
-              />
-            </div>
-            <div className="mt-1 flex items-center gap-2 px-1 text-[13px] text-fg-muted">
-              <ListTodo className="h-3.5 w-3.5 shrink-0" />
-              <span className="shrink-0">Link to priority</span>
-              <Select
-                size="sm"
-                value={newLogPriorityId}
-                onChange={(e) => setNewLogPriorityId(e.target.value === "" ? "" : Number(e.target.value))}
-                wrapperClassName="min-w-0 max-w-[260px]"
-                className="truncate border-transparent bg-transparent hover:border-border"
-              >
-                <option value="">Unlinked</option>
-                {todayPriorities.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </form>
-
-          <div className="mt-4 flex flex-wrap items-center gap-1" role="group" aria-label="Filter by tag">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by tag">
             {(["all", ...PRESET_TAGS] as const).map((tag) => (
               <FilterChip key={tag} active={tagFilter === tag} onClick={() => setTagFilter(tag)}>
                 {tag === "all" ? "All" : tag}
@@ -492,7 +503,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                             icon={Trash2}
                             label="Delete"
                             size="sm"
-                            onClick={() => run(() => deleteLog(log.id), "Failed to delete log")}
+                            onClick={() => run(() => deleteWithUndo("log", { id: log.id, label: log.content }, deleteLog), "Failed to delete log")}
                             tone="danger"
                           />
                         </Tooltip>

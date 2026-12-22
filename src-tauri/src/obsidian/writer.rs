@@ -97,6 +97,46 @@ pub fn atomic_write_file(target: &Path, content: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Sync-state value recorded when the user keeps their Obsidian edit over `declined_content`.
+/// It never equals a file hash, so the edit stays protected and newer app data conflicts again.
+pub fn kept_marker(declined_content: &str) -> String {
+    format!("kept:{}", sha256_hex(declined_content.as_bytes()))
+}
+
+/// Picks `<folder>/<stem>.md`, or `<stem> (2).md` and so on when another entry already owns
+/// that file. Compared case-insensitively because Windows filenames are.
+pub fn unique_note_path(
+    conn: &Connection,
+    managed_root: &Path,
+    folder: &str,
+    stem: &str,
+    entity_type: &str,
+    entity_key: &str,
+) -> Result<PathBuf, String> {
+    let mut n = 1;
+    loop {
+        let name = if n == 1 {
+            format!("{stem}.md")
+        } else {
+            format!("{stem} ({n}).md")
+        };
+        let rel = Path::new(folder).join(name);
+        let taken: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM obsidian_sync_state
+                 WHERE file_path = ?1 COLLATE NOCASE
+                   AND NOT (entity_type = ?2 AND entity_key = ?3))",
+                params![managed_root.join(&rel).to_string_lossy(), entity_type, entity_key],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Failed to read Obsidian sync state: {e}"))?;
+        if !taken {
+            return Ok(rel);
+        }
+        n += 1;
+    }
+}
+
 /// Writes Markdown safely using SHA-256 hash comparison against `obsidian_sync_state`
 /// so manual edits made inside Obsidian are never silently overwritten.
 pub fn write_guarded_markdown(
@@ -130,6 +170,11 @@ pub fn write_guarded_markdown(
             if last_hash.as_deref() != Some(new_hash.as_str()) {
                 upsert_sync_state(conn, &target_str, entity_type, entity_key, &new_hash)?;
             }
+            return Ok(WriteOutcome::Unchanged);
+        }
+
+        // The user kept their own edit over exactly this app version: don't ask again.
+        if !force_overwrite && last_hash.as_deref() == Some(kept_marker(content).as_str()) {
             return Ok(WriteOutcome::Unchanged);
         }
 

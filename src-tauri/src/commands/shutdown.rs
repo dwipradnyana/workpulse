@@ -41,9 +41,19 @@ pub struct CompleteShutdownResult {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MorningNote {
+    pub date: String,
+    pub text: String,
+}
+
+/// What the last workdays left for this morning.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MorningCarryOverPayload {
-    pub previous_date: String,
+    /// Every unfinished priority from before today, newest day first.
     pub unfinished_priorities: Vec<Priority>,
+    /// The note the user left at the end of their last workday.
+    pub note: Option<MorningNote>,
 }
 
 #[tauri::command]
@@ -148,35 +158,24 @@ pub fn get_shutdown_summary(
     })
 }
 
-/// Parks every unfinished (`todo`) priority of a workday so it shows in the Parking Lot.
-fn park_unfinished_priorities(conn: &Connection, workday_date: &str) -> Result<(), String> {
-    conn.execute(
-        "UPDATE priorities
-         SET status = 'parked', updated_at = datetime('now')
-         WHERE target_date = ?1 AND status = 'todo' AND deleted_at IS NULL",
-        params![workday_date],
-    )
-    .map_err(|e| format!("Failed parking unfinished priorities: {e}"))?;
-    Ok(())
-}
-
-/// Saves the Shutdown Ritual. The Obsidian mirror is best effort: a sync failure is
+/// Saves the Shutdown Ritual. `done_ids` are priorities ticked as finished; the others stay
+/// open and are offered again the next morning. The Obsidian mirror is best effort: a sync failure is
 /// reported in `obsidian_error` and never undoes or hides the saved review.
 pub(crate) fn record_shutdown(
     conn: &Connection,
     effective_date: &str,
     small_win: &str,
     reflection: &str,
-    park_ids: &[i64],
+    done_ids: &[i64],
 ) -> Result<CompleteShutdownResult, String> {
-    for pid in park_ids {
+    for pid in done_ids {
         conn.execute(
             "UPDATE priorities
-             SET status = 'parked', updated_at = datetime('now')
-             WHERE id = ?1 AND deleted_at IS NULL",
+             SET status = 'done', updated_at = datetime('now')
+             WHERE id = ?1 AND status = 'todo' AND deleted_at IS NULL",
             params![pid],
         )
-        .map_err(|e| format!("Failed parking priority #{pid}: {e}"))?;
+        .map_err(|e| format!("Failed finishing priority #{pid}: {e}"))?;
     }
 
     let trimmed_win = small_win.trim().to_string();
@@ -223,7 +222,7 @@ pub fn complete_shutdown(
     date: Option<String>,
     small_win: String,
     reflection: String,
-    park_ids: Vec<i64>,
+    done_ids: Vec<i64>,
 ) -> Result<CompleteShutdownResult, String> {
     let conn = db
         .conn
@@ -234,7 +233,7 @@ pub fn complete_shutdown(
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| current_workday_for_conn(&conn));
 
-    let result = record_shutdown(&conn, &effective_date, &small_win, &reflection, &park_ids)?;
+    let result = record_shutdown(&conn, &effective_date, &small_win, &reflection, &done_ids)?;
 
     drop(conn);
     let _ = app.emit("data:changed", serde_json::json!({ "scope": "priorities" }));
@@ -243,16 +242,22 @@ pub fn complete_shutdown(
     Ok(result)
 }
 
-/// Marks a workday as skipped (day off, or yesterday's review dismissed). Its unfinished
-/// priorities are parked so they stay visible instead of silently disappearing.
-pub(crate) fn record_skip(conn: &Connection, effective_date: &str, note: &str) -> Result<(), String> {
-    park_unfinished_priorities(conn, effective_date)?;
+/// Stored in `reflection` when a day is skipped.
+const SKIPPED_NOTE: &str = "Skipped / Day Off";
+/// Written by versions up to 0.1.0 when the morning banner was dismissed.
+const LEGACY_DISMISSED_NOTE: &str = "Resolved via Morning Carry-Over";
 
+/// Marks a workday as skipped. Its unfinished priorities stay open, so the next morning
+/// offers them again, and a review that was already saved is kept.
+pub(crate) fn record_skip(conn: &Connection, effective_date: &str, note: &str) -> Result<(), String> {
     conn.execute(
         "INSERT INTO shutdown_reviews (review_date, small_win, reflection)
          VALUES (?1, '', ?2)
          ON CONFLICT(review_date) DO UPDATE SET
-           reflection = excluded.reflection,
+           reflection = CASE
+               WHEN deleted_at IS NULL AND (small_win <> '' OR reflection <> '') THEN reflection
+               ELSE excluded.reflection
+           END,
            deleted_at = NULL,
            updated_at = datetime('now')",
         params![effective_date, note],
@@ -278,7 +283,7 @@ pub fn skip_shutdown(
         .unwrap_or_else(|| current_workday_for_conn(&conn));
     let note = reason
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "Skipped / Day Off".to_string());
+        .unwrap_or_else(|| SKIPPED_NOTE.to_string());
 
     record_skip(&conn, &effective_date, &note)?;
 
@@ -288,71 +293,61 @@ pub fn skip_shutdown(
     Ok(())
 }
 
-/// Checks if a prior workday still has unclosed `todo` priorities and no shutdown review,
-/// e.g. when the user turned off their laptop before the 17:30 Shutdown Ritual reminder.
+/// Unfinished priorities from earlier days, plus the note left on the last workday that
+/// wasn't skipped. Nothing here depends on whether that day was formally ended, so a task
+/// can never drop out of sight.
+pub(crate) fn morning_carryover(conn: &Connection, today: &str) -> Result<Option<MorningCarryOverPayload>, String> {
+    let unfinished_priorities = conn
+        .prepare(
+            "SELECT id, title, status, target_date, sort_order, created_at, updated_at
+             FROM priorities
+             WHERE target_date < ?1 AND status = 'todo' AND deleted_at IS NULL
+             ORDER BY target_date DESC, sort_order ASC, id ASC",
+        )
+        .and_then(|mut stmt| {
+            stmt.query_map(params![today], |row| {
+                Ok(Priority {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    status: row.get(2)?,
+                    target_date: row.get(3)?,
+                    sort_order: row.get(4)?,
+                    created_at: row.get(5)?,
+                    updated_at: row.get(6)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()
+        })
+        .map_err(|e| format!("Failed loading carry-over priorities: {e}"))?;
+
+    let note = conn
+        .query_row(
+            "SELECT review_date, reflection
+             FROM shutdown_reviews
+             WHERE review_date < ?1 AND deleted_at IS NULL AND reflection NOT IN (?2, ?3)
+             ORDER BY review_date DESC
+             LIMIT 1",
+            params![today, SKIPPED_NOTE, LEGACY_DISMISSED_NOTE],
+            |row| Ok(MorningNote { date: row.get(0)?, text: row.get(1)? }),
+        )
+        .optional()
+        .map_err(|e| format!("Failed loading the note for today: {e}"))?
+        .filter(|n| !n.text.trim().is_empty());
+
+    if unfinished_priorities.is_empty() && note.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(MorningCarryOverPayload { unfinished_priorities, note }))
+}
+
 #[tauri::command]
 pub fn get_morning_carryover(db: State<'_, DbState>) -> Result<Option<MorningCarryOverPayload>, String> {
     let conn = db
         .conn
         .lock()
         .map_err(|_| "Database lock poisoned".to_string())?;
-
     let today = current_workday_for_conn(&conn);
-    let prev_date: Option<String> = conn
-        .query_row(
-            "SELECT p.target_date
-             FROM priorities p
-             LEFT JOIN shutdown_reviews s
-               ON s.review_date = p.target_date AND s.deleted_at IS NULL
-             WHERE p.target_date < ?1
-               AND p.status = 'todo'
-               AND p.deleted_at IS NULL
-               AND s.id IS NULL
-             ORDER BY p.target_date DESC
-             LIMIT 1",
-            params![today],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(|e| format!("Failed checking morning carry-over: {e}"))?;
-
-    let Some(previous_date) = prev_date else {
-        return Ok(None);
-    };
-
-    let mut stmt = conn
-        .prepare(
-            "SELECT id, title, status, target_date, sort_order, created_at, updated_at
-             FROM priorities
-             WHERE target_date = ?1 AND status = 'todo' AND deleted_at IS NULL
-             ORDER BY sort_order ASC, id ASC",
-        )
-        .map_err(|e| format!("Failed preparing carry-over priorities: {e}"))?;
-
-    let unfinished_priorities = stmt
-        .query_map(params![previous_date], |row| {
-            Ok(Priority {
-                id: row.get(0)?,
-                title: row.get(1)?,
-                status: row.get(2)?,
-                target_date: row.get(3)?,
-                sort_order: row.get(4)?,
-                created_at: row.get(5)?,
-                updated_at: row.get(6)?,
-            })
-        })
-        .map_err(|e| format!("Failed loading carry-over priorities: {e}"))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| format!("Failed mapping carry-over priorities: {e}"))?;
-
-    if unfinished_priorities.is_empty() {
-        return Ok(None);
-    }
-
-    Ok(Some(MorningCarryOverPayload {
-        previous_date,
-        unfinished_priorities,
-    }))
+    morning_carryover(&conn, &today)
 }
 
 #[cfg(test)]
@@ -380,18 +375,74 @@ mod tests {
             .expect("status")
     }
 
+    fn offered(conn: &Connection, today: &str) -> Vec<String> {
+        morning_carryover(conn, today)
+            .unwrap()
+            .map(|c| c.unfinished_priorities.into_iter().map(|p| p.title).collect())
+            .unwrap_or_default()
+    }
+
+    fn note(conn: &Connection, today: &str) -> Option<String> {
+        morning_carryover(conn, today).unwrap()?.note.map(|n| n.text)
+    }
+
     #[test]
-    fn skipping_a_day_parks_its_unfinished_priorities_instead_of_hiding_them() {
+    fn ending_the_day_marks_what_was_finished_and_offers_the_rest_next_morning() {
         let conn = test_conn();
-        let todo = add_priority(&conn, "Write report", "todo", "2026-12-16");
-        let done = add_priority(&conn, "Ship fix", "done", "2026-12-16");
-        let other_day = add_priority(&conn, "Other day", "todo", "2026-12-15");
+        let finished = add_priority(&conn, "Finished late", "todo", "2026-12-16");
+        add_priority(&conn, "Still open", "todo", "2026-12-16");
 
-        record_skip(&conn, "2026-12-16", "Skipped / Day Off").expect("skip");
+        record_shutdown(&conn, "2026-12-16", "", "", &[finished]).unwrap();
 
-        assert_eq!(status_of(&conn, todo), "parked");
-        assert_eq!(status_of(&conn, done), "done");
-        assert_eq!(status_of(&conn, other_day), "todo");
+        assert_eq!(status_of(&conn, finished), "done");
+        assert_eq!(offered(&conn, "2026-12-17"), ["Still open"]);
+        assert!(offered(&conn, "2026-12-16").is_empty(), "not offered on the same day");
+    }
+
+    #[test]
+    fn a_skipped_day_offers_its_unfinished_priorities_later() {
+        let conn = test_conn();
+        add_priority(&conn, "Write report", "todo", "2026-12-16");
+        add_priority(&conn, "Ship fix", "done", "2026-12-16");
+
+        record_skip(&conn, "2026-12-16", SKIPPED_NOTE).unwrap();
+
+        assert_eq!(offered(&conn, "2026-12-18"), ["Write report"]);
+        assert_eq!(note(&conn, "2026-12-18"), None, "the skip marker is not a note from the user");
+    }
+
+    #[test]
+    fn leftovers_from_several_days_are_offered_together_newest_first() {
+        let conn = test_conn();
+        add_priority(&conn, "Old", "todo", "2026-12-14");
+        add_priority(&conn, "Newer", "todo", "2026-12-16");
+        add_priority(&conn, "Parked on purpose", "parked", "2026-12-16");
+        add_priority(&conn, "Today", "todo", "2026-12-17");
+
+        assert_eq!(offered(&conn, "2026-12-17"), ["Newer", "Old"]);
+    }
+
+    #[test]
+    fn the_note_for_tomorrow_comes_from_the_last_workday_only() {
+        let conn = test_conn();
+        record_shutdown(&conn, "2026-12-15", "", "older note", &[]).unwrap();
+        record_shutdown(&conn, "2026-12-16", "", "Call Alex first", &[]).unwrap();
+
+        assert_eq!(note(&conn, "2026-12-17").as_deref(), Some("Call Alex first"));
+        assert_eq!(note(&conn, "2026-12-16").as_deref(), Some("older note"));
+
+        record_shutdown(&conn, "2026-12-17", "a win", "", &[]).unwrap();
+        assert_eq!(note(&conn, "2026-12-18"), None);
+    }
+
+    #[test]
+    fn skipping_after_the_day_was_ended_keeps_the_saved_review() {
+        let conn = test_conn();
+        record_shutdown(&conn, "2026-12-16", "Won", "Call Alex first", &[]).unwrap();
+
+        record_skip(&conn, "2026-12-16", SKIPPED_NOTE).unwrap();
+
+        assert_eq!(note(&conn, "2026-12-17").as_deref(), Some("Call Alex first"));
     }
 
     #[test]

@@ -27,8 +27,12 @@ jobs:
 
       - run: npm ci
 
-      - name: Test
+      - name: Test frontend
         run: npm test
+
+      - name: Test Rust
+        working-directory: src-tauri
+        run: cargo test --lib --locked
 
       - name: Build installers (MSI + NSIS)
         run: npm run tauri build

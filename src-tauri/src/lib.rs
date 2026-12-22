@@ -3,6 +3,8 @@ pub mod commands;
 pub mod db;
 pub mod focus;
 pub mod obsidian;
+#[cfg(test)]
+mod test_support;
 pub mod tray;
 
 use commands::settings::{HotkeyStatus, RuntimeState};
@@ -93,7 +95,7 @@ pub fn run() {
 
             app.manage(RuntimeState {
                 hotkey_status: Mutex::new(initial_status),
-                pending_shutdown_date: Mutex::new(None),
+                pending_shutdown: Mutex::new(None),
                 last_shutdown_notified_date: Mutex::new(None),
             });
 
@@ -153,6 +155,7 @@ pub fn run() {
             commands::shutdown::get_morning_carryover,
             commands::backup::export_db_backup,
             commands::backup::restore_db_backup,
+            commands::undo::undo_delete,
         ])
         .build(tauri::generate_context!())
         .expect("error while building WorkPulse tauri application");

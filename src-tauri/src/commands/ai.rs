@@ -1,6 +1,7 @@
 use crate::ai;
+use crate::commands::priorities::insert_priority;
 use crate::db::{current_workday_for_conn, get_setting, DbState};
-use rusqlite::params;
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
@@ -81,6 +82,9 @@ pub struct ActionItemInput {
     pub pic: String,
     pub deadline: String,
     pub is_mine: bool,
+    /// Kept when a meeting is saved again, so the item can't be promoted twice.
+    #[serde(default)]
+    pub promoted_priority_id: Option<i64>,
 }
 
 fn emit_changed(app: &AppHandle, scope: &str) {
@@ -235,6 +239,44 @@ pub async fn test_ai_connection(
     }
 }
 
+/// The id to update when saving, or None to insert: a record deleted while it was still
+/// open in the editor must not swallow the save.
+fn id_to_update(conn: &Connection, table: &str, id: Option<i64>) -> Result<Option<i64>, String> {
+    let Some(id) = id else { return Ok(None) };
+    conn.query_row(
+        &format!("SELECT id FROM {table} WHERE id = ?1 AND deleted_at IS NULL"),
+        params![id],
+        |row| row.get(0),
+    )
+    .optional()
+    .map_err(|e| format!("Failed checking the saved record: {e}"))
+}
+
+fn insert_action_item(conn: &Connection, meeting_id: i64, item: &ActionItemInput) -> Result<(), String> {
+    let task = item.task.trim();
+    if task.is_empty() {
+        return Ok(());
+    }
+    let or_unknown = |text: &str| match text.trim() {
+        "" => "not mentioned".to_string(),
+        known => known.to_string(),
+    };
+    conn.execute(
+        "INSERT INTO action_items (meeting_id, task, pic, deadline, is_mine, promoted_priority_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            meeting_id,
+            task,
+            or_unknown(&item.pic),
+            or_unknown(&item.deadline),
+            item.is_mine,
+            item.promoted_priority_id
+        ],
+    )
+    .map_err(|e| format!("Failed saving action item: {e}"))?;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn save_meeting_note(
     app: AppHandle,
@@ -265,7 +307,7 @@ pub fn save_meeting_note(
         .transaction()
         .map_err(|e| format!("Failed starting transaction: {e}"))?;
 
-    let meeting_id = if let Some(existing_id) = id {
+    let meeting_id = if let Some(existing_id) = id_to_update(&tx, "meeting_notes", id)? {
         tx.execute(
             "UPDATE meeting_notes
              SET title = ?1, meeting_date = ?2, raw_input = ?3, tldr = ?4,
@@ -309,26 +351,7 @@ pub fn save_meeting_note(
     };
 
     for item in action_items {
-        let task = item.task.trim();
-        if task.is_empty() {
-            continue;
-        }
-        let pic = if item.pic.trim().is_empty() {
-            "not mentioned"
-        } else {
-            item.pic.trim()
-        };
-        let deadline = if item.deadline.trim().is_empty() {
-            "not mentioned"
-        } else {
-            item.deadline.trim()
-        };
-        tx.execute(
-            "INSERT INTO action_items (meeting_id, task, pic, deadline, is_mine)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![meeting_id, task, pic, deadline, if item.is_mine { 1 } else { 0 }],
-        )
-        .map_err(|e| format!("Failed saving action item: {e}"))?;
+        insert_action_item(&tx, meeting_id, &item)?;
     }
 
     tx.commit()
@@ -346,10 +369,11 @@ fn load_action_items_for_meeting(
 ) -> Result<Vec<ActionItemRecord>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, meeting_id, task, pic, deadline, is_mine, promoted_priority_id, done
-             FROM action_items
-             WHERE meeting_id = ?1 AND deleted_at IS NULL
-             ORDER BY id ASC",
+            "SELECT a.id, a.meeting_id, a.task, a.pic, a.deadline, a.is_mine, p.id, a.done
+             FROM action_items a
+             LEFT JOIN priorities p ON p.id = a.promoted_priority_id AND p.deleted_at IS NULL
+             WHERE a.meeting_id = ?1 AND a.deleted_at IS NULL
+             ORDER BY a.id ASC",
         )
         .map_err(|e| format!("Failed preparing action items query: {e}"))?;
 
@@ -477,6 +501,32 @@ pub fn list_meeting_notes(
     Ok(result)
 }
 
+/// Adds an action item to the day's priorities, once.
+fn promote_item(conn: &Connection, action_item_id: i64, workday_date: &str) -> Result<i64, String> {
+    let (task, already_added): (String, bool) = conn
+        .query_row(
+            "SELECT a.task, p.id IS NOT NULL
+             FROM action_items a
+             LEFT JOIN priorities p ON p.id = a.promoted_priority_id AND p.deleted_at IS NULL
+             WHERE a.id = ?1 AND a.deleted_at IS NULL",
+            params![action_item_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(|e| format!("Action item not found: {e}"))?;
+    if already_added {
+        return Err("This action item is already in your priorities.".to_string());
+    }
+
+    let priority_id = insert_priority(conn, &task, workday_date)?;
+    conn.execute(
+        "UPDATE action_items SET promoted_priority_id = ?1, is_mine = 1, updated_at = datetime('now')
+         WHERE id = ?2",
+        params![priority_id, action_item_id],
+    )
+    .map_err(|e| format!("Failed linking promoted priority: {e}"))?;
+    Ok(priority_id)
+}
+
 #[tauri::command]
 pub fn promote_action_item(
     app: AppHandle,
@@ -489,44 +539,7 @@ pub fn promote_action_item(
         .map_err(|_| "Database lock poisoned".to_string())?;
 
     let workday_date = current_workday_for_conn(&conn);
-    let active_count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM priorities
-             WHERE target_date = ?1 AND status IN ('todo', 'done') AND deleted_at IS NULL",
-            params![workday_date],
-            |row| row.get(0),
-        )
-        .map_err(|e| format!("Failed counting priorities: {e}"))?;
-
-    if active_count >= 3 {
-        return Err(
-            "Today already has 3 active priorities. Complete or park one first."
-                .to_string(),
-        );
-    }
-
-    let task: String = conn
-        .query_row(
-            "SELECT task FROM action_items WHERE id = ?1 AND deleted_at IS NULL",
-            params![action_item_id],
-            |row| row.get(0),
-        )
-        .map_err(|e| format!("Action item not found: {e}"))?;
-
-    conn.execute(
-        "INSERT INTO priorities (title, status, target_date, sort_order)
-         VALUES (?1, 'todo', ?2, ?3)",
-        params![task, workday_date, active_count],
-    )
-    .map_err(|e| format!("Failed promoting action item to priority: {e}"))?;
-
-    let priority_id = conn.last_insert_rowid();
-    conn.execute(
-        "UPDATE action_items SET promoted_priority_id = ?1, is_mine = 1, updated_at = datetime('now')
-         WHERE id = ?2",
-        params![priority_id, action_item_id],
-    )
-    .map_err(|e| format!("Failed linking promoted priority: {e}"))?;
+    let priority_id = promote_item(&conn, action_item_id, &workday_date)?;
 
     drop(conn);
     emit_changed(&app, "priorities");
@@ -584,7 +597,7 @@ pub fn save_standup_brag(
         .lock()
         .map_err(|_| "Database lock poisoned".to_string())?;
 
-    let saved_id = if let Some(existing_id) = id {
+    let saved_id = if let Some(existing_id) = id_to_update(&conn, "standup_brag_docs", id)? {
         conn.execute(
             "UPDATE standup_brag_docs
              SET kind = ?1, title = ?2, period_start = ?3, period_end = ?4,
@@ -709,4 +722,82 @@ pub fn delete_standup_brag(
     drop(conn);
     emit_changed(&app, "standup");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::test_conn;
+
+    #[test]
+    fn saving_a_record_that_was_deleted_creates_a_new_one() {
+        let conn = test_conn();
+        conn.execute_batch(
+            "INSERT INTO meeting_notes (id, title, meeting_date, raw_input, deleted_at)
+                VALUES (1, 'open', '2026-12-22', '', NULL),
+                       (2, 'deleted', '2026-12-22', '', '2026-12-22 10:00:00');",
+        )
+        .unwrap();
+        let target = |id| id_to_update(&conn, "meeting_notes", id).unwrap();
+
+        assert_eq!(target(Some(1)), Some(1));
+        assert_eq!(target(Some(2)), None);
+        assert_eq!(target(Some(99)), None);
+        assert_eq!(target(None), None);
+    }
+
+    #[test]
+    fn an_action_item_becomes_a_priority_only_once() {
+        let conn = test_conn();
+        conn.execute_batch(
+            "INSERT INTO meeting_notes (id, title, meeting_date, raw_input) VALUES (1, 'm', '2026-12-22', '');
+             INSERT INTO action_items (id, meeting_id, task) VALUES (5, 1, 'Call Alex');",
+        )
+        .unwrap();
+        let count = || -> i64 {
+            conn.query_row("SELECT COUNT(*) FROM priorities WHERE deleted_at IS NULL", [], |r| r.get(0)).unwrap()
+        };
+
+        let first = promote_item(&conn, 5, "2026-12-22").unwrap();
+        assert!(promote_item(&conn, 5, "2026-12-22").is_err());
+        assert_eq!(count(), 1);
+
+        let shown = || load_action_items_for_meeting(&conn, 1).unwrap()[0].promoted_priority_id;
+        assert_eq!(shown(), Some(first));
+
+        // Once that priority is deleted, the item can be added again.
+        conn.execute("UPDATE priorities SET deleted_at = datetime('now') WHERE id = ?1", [first]).unwrap();
+        assert_eq!(shown(), None);
+        promote_item(&conn, 5, "2026-12-22").unwrap();
+        assert_eq!(count(), 1);
+    }
+
+    #[test]
+    fn saving_a_meeting_again_remembers_which_items_were_promoted() {
+        let conn = test_conn();
+        conn.execute_batch(
+            "INSERT INTO meeting_notes (id, title, meeting_date, raw_input) VALUES (1, 'm', '2026-12-22', '');
+             INSERT INTO priorities (id, title, target_date) VALUES (8, 'Call Alex', '2026-12-22');",
+        )
+        .unwrap();
+        let item = ActionItemInput {
+            task: " Call Alex ".into(),
+            pic: " ".into(),
+            deadline: "Friday".into(),
+            is_mine: true,
+            promoted_priority_id: Some(8),
+        };
+        insert_action_item(&conn, 1, &item).unwrap();
+        insert_action_item(&conn, 1, &ActionItemInput { task: "  ".into(), ..item }).unwrap();
+
+        let rows: Vec<(String, String, String)> = conn
+            .prepare("SELECT task, pic, deadline FROM action_items")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(rows, [("Call Alex".into(), "not mentioned".into(), "Friday".into())]);
+        assert!(promote_item(&conn, conn.last_insert_rowid(), "2026-12-22").is_err());
+    }
 }

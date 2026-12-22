@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Download, FileText, MessageSquare, Save, Sparkles, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, Copy, Download, FileText, MessageSquare, Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import {
   Badge,
   Banner,
@@ -14,6 +14,9 @@ import {
 } from "../../components/ui";
 import { cn } from "../../lib/cn";
 import { toLocalIsoDate } from "../../lib/dates";
+import { deleteWithUndo } from "../../lib/deleteWithUndo";
+import { BLANK_STANDUP, standupDraft, withGenerated, type StandupEditor } from "../../lib/editors";
+import { errorText } from "../../lib/errorText";
 import { getAiProviderLabel, isAiProviderReady } from "../../lib/aiStatus";
 import {
   deleteStandupBrag,
@@ -25,6 +28,7 @@ import {
 } from "../../lib/tauri";
 import { formatLogTime } from "../../lib/tags";
 import type { AppSettings, StandupBragDoc, WorkLog } from "../../lib/types";
+import { replaceWithUndo, useDraft } from "../../lib/useDraft";
 import { MessagePolisherPanel } from "./MessagePolisherPanel";
 
 interface AiAssistantViewProps {
@@ -102,21 +106,31 @@ function buildOfflineTemplate(
   ].join("\n");
 }
 
+function toEditor(doc: StandupBragDoc): StandupEditor {
+  return {
+    ...BLANK_STANDUP,
+    docId: doc.id,
+    kind: doc.kind,
+    title: doc.title,
+    outputMd: doc.contentMd,
+    periodStart: doc.periodStart,
+    periodEnd: doc.periodEnd,
+  };
+}
+
 export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewProps) {
   const baseDate = settings?.workdayDate || toLocalIsoDate(new Date());
 
   const [subTab, setSubTab] = useState<"standup" | "polisher">("standup");
-  const [kind, setKind] = useState<"standup" | "brag">("standup");
-  const [periodStart, setPeriodStart] = useState(() => shiftDays(baseDate, -1));
-  const [periodEnd, setPeriodEnd] = useState(baseDate);
+  const { value: editor, stored } = useDraft(standupDraft);
+  const { kind, excludedIds, redacted, docId: editingDocId, title: docTitle, outputMd } = editor;
+  const periodStart = editor.periodStart || shiftDays(baseDate, kind === "brag" ? -6 : -1);
+  const periodEnd = editor.periodEnd || baseDate;
 
   const [logs, setLogs] = useState<WorkLog[]>([]);
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [preSendText, setPreSendText] = useState("");
-
-  const [editingDocId, setEditingDocId] = useState<number | null>(null);
-  const [docTitle, setDocTitle] = useState("");
-  const [outputMd, setOutputMd] = useState("");
+  const selectedLogs = useMemo(() => logs.filter((l) => !excludedIds.includes(l.id)), [excludedIds, logs]);
+  const selectedIds = selectedLogs.map((l) => l.id);
+  const preSendText = redacted ?? formatLogsForPrompt(selectedLogs);
 
   const [savedDocs, setSavedDocs] = useState<StandupBragDoc[]>([]);
   const [generating, setGenerating] = useState(false);
@@ -140,11 +154,8 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
     try {
       const rows = await searchLogs({ dateFrom: periodStart, dateTo: periodEnd });
       setLogs(rows);
-      const ids = rows.map((r) => r.id);
-      setSelectedIds(ids);
-      setPreSendText(formatLogsForPrompt(rows));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load logs for this period");
+      setError(errorText(err, "Failed to load logs for this period"));
     }
   }, [periodEnd, periodStart]);
 
@@ -169,25 +180,66 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
   }, [loadPeriodLogs, loadSavedDocs]);
 
   const handleKindChange = (nextKind: "standup" | "brag") => {
-    setKind(nextKind);
-    setPeriodStart(shiftDays(baseDate, nextKind === "brag" ? -6 : -1));
-    setPeriodEnd(baseDate);
-    setEditingDocId(null);
+    standupDraft.patch((v) => ({
+      kind: nextKind,
+      periodStart: "",
+      periodEnd: "",
+      excludedIds: [],
+      redacted: null,
+      docId: null,
+      // A title made for the other type would be misleading.
+      title: v.docId !== null || v.title === v.autoTitle ? "" : v.title,
+    }));
   };
 
+  const changePeriod = (period: { periodStart?: string; periodEnd?: string }) =>
+    standupDraft.patch({ ...period, excludedIds: [], redacted: null });
+
   const toggleLogSelection = (id: number) => {
-    setSelectedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      const selectedLogs = logs.filter((l) => next.includes(l.id));
-      setPreSendText(formatLogsForPrompt(selectedLogs));
-      return next;
-    });
+    standupDraft.patch((v) => ({
+      excludedIds: v.excludedIds.includes(id) ? v.excludedIds.filter((x) => x !== id) : [...v.excludedIds, id],
+      redacted: null,
+    }));
   };
 
   const defaultDocTitle = () =>
     kind === "brag"
       ? `Weekly Brag (${periodStart} to ${periodEnd})`
       : `Daily Standup (${periodEnd})`;
+
+  const applyGenerated = (text: string) => {
+    const result = { kind, periodStart, periodEnd, outputMd: text, autoTitle: defaultDocTitle() };
+    const { value, unsaved } = standupDraft.get();
+    replaceWithUndo(
+      standupDraft,
+      "Previous summary replaced",
+      () => standupDraft.patch((v) => withGenerated(v, result)),
+      unsaved && Boolean(value.outputMd.trim()),
+    );
+  };
+
+  const startNew = () => {
+    setError(null);
+    setStatusMsg(null);
+    replaceWithUndo(standupDraft, "Unsaved summary closed", () => standupDraft.load());
+  };
+
+  const openDoc = (doc: StandupBragDoc) => {
+    setError(null);
+    setStatusMsg(null);
+    replaceWithUndo(standupDraft, "Unsaved summary closed", () => standupDraft.load(toEditor(doc)));
+  };
+
+  const handleDelete = async (doc: StandupBragDoc) => {
+    setError(null);
+    try {
+      await deleteWithUndo("standup", { id: doc.id, label: doc.title }, deleteStandupBrag);
+      // Text still open in the editor stays, and would be saved as a new summary.
+      if (standupDraft.get().value.docId === doc.id) standupDraft.patch({ docId: null });
+    } catch (err) {
+      setError(errorText(err, "Failed to delete summary"));
+    }
+  };
 
   const handleGenerateAi = async () => {
     setError(null);
@@ -200,13 +252,12 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
         periodEnd,
         rawInput: preSendText,
       });
-      setOutputMd(res.contentMd);
-      if (!docTitle.trim()) setDocTitle(defaultDocTitle());
+      applyGenerated(res.contentMd);
       setStatusMsg(
         `Generated using ${res.provider} (${res.model}). Review and edit before saving.`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate via AI");
+      setError(errorText(err, "Failed to generate via AI"));
     } finally {
       setGenerating(false);
     }
@@ -214,19 +265,17 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
 
   const handleGenerateOffline = () => {
     setError(null);
-    const chosen = logs.filter((l) => selectedIds.includes(l.id));
-    setOutputMd(buildOfflineTemplate(kind, chosen, periodStart, periodEnd));
-    if (!docTitle.trim()) setDocTitle(defaultDocTitle());
+    applyGenerated(buildOfflineTemplate(kind, selectedLogs, periodStart, periodEnd));
     setStatusMsg("Offline template created. You can edit the output directly.");
   };
 
-  const handleSave = async () => {
+  const handleSave = async (asNew = false) => {
     if (!outputMd.trim()) return;
     setError(null);
     setStatusMsg(null);
     try {
       const saved = await saveStandupBrag({
-        id: editingDocId,
+        id: asNew ? null : editingDocId,
         kind,
         title: docTitle.trim() || defaultDocTitle(),
         periodStart,
@@ -234,10 +283,10 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
         contentMd: outputMd,
         sourceLogIds: selectedIds,
       });
-      setEditingDocId(saved.id);
-      setStatusMsg("Summary saved to history.");
+      standupDraft.load({ ...toEditor(saved), excludedIds, redacted });
+      setStatusMsg(asNew ? "Saved as a new summary." : "Summary saved to history.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save summary");
+      setError(errorText(err, "Failed to save summary"));
     }
   };
 
@@ -333,9 +382,9 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
               />
 
               <div className="flex items-center gap-2">
-                <Input type="date" size="sm" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} aria-label="Period start" />
+                <Input type="date" size="sm" value={periodStart} onChange={(e) => changePeriod({ periodStart: e.target.value })} aria-label="Period start" />
                 <span className="text-fg-subtle">–</span>
-                <Input type="date" size="sm" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} aria-label="Period end" />
+                <Input type="date" size="sm" value={periodEnd} onChange={(e) => changePeriod({ periodEnd: e.target.value })} aria-label="Period end" />
               </div>
 
               <div className="max-h-48 space-y-0.5 overflow-y-auto rounded-control border border-border bg-bg p-1.5">
@@ -366,7 +415,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                 <Textarea
                   rows={6}
                   value={preSendText}
-                  onChange={(e) => setPreSendText(e.target.value)}
+                  onChange={(e) => standupDraft.patch({ redacted: e.target.value })}
                   placeholder="Selected logs appear here..."
                   className="font-mono text-xs leading-5"
                 />
@@ -392,12 +441,21 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
               <CardHeader
                 className="mb-0"
                 title="2. Edit & save Markdown output"
-                actions={editingDocId ? <Badge tone="accent">Editing #{editingDocId}</Badge> : undefined}
+                actions={
+                  editingDocId || stored ? (
+                    <>
+                      {editingDocId && <Badge tone="accent">Editing saved summary</Badge>}
+                      <Button size="sm" variant="ghost" icon={Plus} onClick={startNew}>
+                        New
+                      </Button>
+                    </>
+                  ) : undefined
+                }
               />
 
               <Input
                 value={docTitle}
-                onChange={(e) => setDocTitle(e.target.value)}
+                onChange={(e) => standupDraft.patch({ title: e.target.value })}
                 placeholder={defaultDocTitle()}
                 aria-label="Document title"
                 className="font-medium"
@@ -406,7 +464,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
               <Textarea
                 rows={14}
                 value={outputMd}
-                onChange={(e) => setOutputMd(e.target.value)}
+                onChange={(e) => standupDraft.patch({ outputMd: e.target.value })}
                 placeholder="Your Standup or Brag summary appears here and can be edited directly..."
                 className="flex-1 font-mono text-[13px] leading-[21px]"
               />
@@ -415,6 +473,11 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                 <Button variant="primary" icon={Save} disabled={!outputMd.trim()} onClick={() => void handleSave()}>
                   {editingDocId ? "Update History" : "Save to History"}
                 </Button>
+                {editingDocId && (
+                  <Button disabled={!outputMd.trim()} onClick={() => void handleSave(true)}>
+                    Save as new
+                  </Button>
+                )}
                 <Button
                   icon={copied ? Check : Copy}
                   disabled={!outputMd.trim()}
@@ -427,6 +490,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                   Export .md
                 </Button>
               </div>
+              {stored && <p className="text-xs text-fg-muted">Draft saved on this PC</p>}
             </Card>
           </div>
 
@@ -447,14 +511,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                   <li key={doc.id} className="group flex items-center justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-hover">
                     <button
                       type="button"
-                      onClick={() => {
-                        setEditingDocId(doc.id);
-                        setKind(doc.kind);
-                        setDocTitle(doc.title);
-                        setOutputMd(doc.contentMd);
-                        setPeriodStart(doc.periodStart);
-                        setPeriodEnd(doc.periodEnd);
-                      }}
+                      onClick={() => openDoc(doc)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     >
                       <FileText className="h-4 w-4 shrink-0 text-accent" />
@@ -469,7 +526,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                       icon={Trash2}
                       label="Delete"
                       size="sm"
-                      onClick={() => void deleteStandupBrag(doc.id).catch((err) => setError(err instanceof Error ? err.message : "Failed to delete summary"))}
+                      onClick={() => void handleDelete(doc)}
                       tone="danger"
                       className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                     />

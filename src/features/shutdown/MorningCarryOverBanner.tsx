@@ -1,84 +1,113 @@
+import { useState } from "react";
+import { Archive, ArrowUpRight, StickyNote, Sunrise } from "lucide-react";
 import { Button } from "../../components/ui";
-import { Archive, ArrowUpRight, Sunrise } from "lucide-react";
-import { parkPriority, promotePriority, skipShutdown } from "../../lib/tauri";
+import { browserStorage } from "../../lib/drafts";
+import { errorText } from "../../lib/errorText";
+import { readDismissedNote, writeDismissedNote } from "../../lib/morningNote";
+import { formatWorkdayLabel } from "../../lib/tags";
+import { parkPriority, promotePriority } from "../../lib/tauri";
 import type { MorningCarryOverPayload } from "../../lib/types";
 
 interface MorningCarryOverBannerProps {
   carryOver: MorningCarryOverPayload;
-  todayCount: number;
+  todayFull: boolean;
   onUpdated: () => void;
   onError: (msg: string) => void;
 }
 
-export function MorningCarryOverBanner({
-  carryOver,
-  todayCount,
-  onUpdated,
-  onError,
-}: MorningCarryOverBannerProps) {
-  const handlePromote = async (id: number) => {
+export function MorningCarryOverBanner({ carryOver, todayFull, onUpdated, onError }: MorningCarryOverBannerProps) {
+  const [dismissedNote, setDismissedNote] = useState(() => readDismissedNote(browserStorage()));
+  const { unfinishedPriorities: leftovers } = carryOver;
+  const note = carryOver.note && carryOver.note.date !== dismissedNote ? carryOver.note : null;
+
+  const run = async (action: () => Promise<unknown>, fallback: string) => {
     try {
-      await promotePriority(id);
-      onUpdated();
+      await action();
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to promote priority");
+      onError(errorText(err, fallback));
     }
+    onUpdated();
   };
 
-  const handlePark = async (id: number) => {
-    try {
-      await parkPriority(id);
-      onUpdated();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to park priority");
-    }
+  const parkAll = async () => {
+    for (const p of leftovers) await parkPriority(p.id);
   };
 
-  const handleDismissDay = async () => {
-    try {
-      await skipShutdown(carryOver.previousDate, "Resolved via Morning Carry-Over");
-      onUpdated();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to dismiss yesterday's reminder");
-    }
+  const dismissNote = () => {
+    if (!note) return;
+    writeDismissedNote(browserStorage(), note.date);
+    setDismissedNote(note.date);
   };
+
+  if (!note && leftovers.length === 0) return null;
 
   return (
-    <section className="rounded-card border border-accent/30 bg-accent-soft p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-medium text-fg">
-          <Sunrise className="h-4 w-4 text-accent" />
-          <span>Morning Carry-Over — Unfinished priorities from {carryOver.previousDate}</span>
+    <section className="space-y-4 rounded-card border border-accent/30 bg-accent-soft p-4">
+      {note && (
+        <div className="flex items-start gap-2">
+          <StickyNote className="mt-[3px] h-4 w-4 shrink-0 text-accent" />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium text-fg">Your note from {formatWorkdayLabel(note.date)}</div>
+            <p className="mt-0.5 text-sm break-words whitespace-pre-wrap text-fg-secondary">{note.text}</p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={dismissNote}>
+            Got it
+          </Button>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => void handleDismissDay()}>
-          Dismiss yesterday&apos;s review
-        </Button>
-      </div>
+      )}
 
-      <ul className="mt-3 space-y-1.5">
-        {carryOver.unfinishedPriorities.map((p) => (
-          <li
-            key={p.id}
-            className="flex items-center justify-between gap-2 rounded-control border border-border bg-surface px-3 py-2 text-sm"
-          >
-            <span className="truncate text-fg">{p.title}</span>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Button
-                size="sm"
-                variant="primary"
-                icon={ArrowUpRight}
-                disabled={todayCount >= 3}
-                onClick={() => void handlePromote(p.id)}
-              >
-                Move to Today
-              </Button>
-              <Button size="sm" icon={Archive} onClick={() => void handlePark(p.id)}>
-                Park
-              </Button>
+      {leftovers.length > 0 && (
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-fg">
+              <Sunrise className="h-4 w-4 text-accent" />
+              Not finished yet
             </div>
-          </li>
-        ))}
-      </ul>
+            {leftovers.length > 1 && (
+              <Button size="sm" variant="ghost" onClick={() => void run(parkAll, "Failed to park priorities")}>
+                Move all to Parking Lot
+              </Button>
+            )}
+          </div>
+
+          <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto">
+            {leftovers.map((p) => (
+              <li
+                key={p.id}
+                className="flex items-center justify-between gap-2 rounded-control border border-border bg-surface px-3 py-2 text-sm"
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-fg">{p.title}</div>
+                  <div className="text-xs text-fg-muted">From {formatWorkdayLabel(p.targetDate)}</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon={ArrowUpRight}
+                    disabled={todayFull}
+                    onClick={() => void run(() => promotePriority(p.id), "Failed to move priority")}
+                  >
+                    Move to Today
+                  </Button>
+                  <Button
+                    size="sm"
+                    icon={Archive}
+                    onClick={() => void run(() => parkPriority(p.id), "Failed to park priority")}
+                  >
+                    Parking Lot
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {todayFull && (
+            <p className="mt-2 text-[13px] text-fg-muted">
+              Today already has 3 open priorities. Finish or park one to move these over.
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

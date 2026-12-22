@@ -183,6 +183,7 @@ export interface ActionItemInput {
   pic: string;
   deadline: string;
   isMine: boolean;
+  promotedPriorityId?: number | null;
 }
 
 export interface PolishedMessageResult {
@@ -237,8 +238,16 @@ export interface CompleteShutdownResult {
 }
 
 export interface MorningCarryOverPayload {
-  previousDate: string;
+  /** Every unfinished priority from before today, newest day first. */
   unfinishedPriorities: Priority[];
+  /** The note left at the end of the last workday. */
+  note: { date: string; text: string } | null;
+}
+
+export interface ShutdownPrompt {
+  date: string;
+  /** The user asked for it (tray menu), as opposed to the daily reminder. */
+  openNow: boolean;
 }
 
 export type CockpitTab = "today" | "ai" | "meetings" | "history" | "obsidian" | "settings";

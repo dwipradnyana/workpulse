@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   CardHeader,
+  Dialog,
   Field,
   FilterChip,
   Input,
@@ -19,6 +20,7 @@ import {
   getAutostartEnabled,
   getSettings,
   healthCheck,
+  pickDbBackup,
   restoreDbBackup,
   saveAiApiKey,
   sendTestNotification,
@@ -27,7 +29,10 @@ import {
   updateHotkey,
   updateSettings,
 } from "../../lib/tauri";
+import { unlinkAllDrafts } from "../../lib/editors";
+import { errorText } from "../../lib/errorText";
 import { applyTheme } from "../../lib/theme";
+import { undoToasts } from "../../lib/undoToasts";
 import type { AiProviderKind, AppSettings, HealthStatus, ThemeMode } from "../../lib/types";
 
 const HOTKEY_PRESETS = ["Ctrl+Alt+Space", "Alt+Shift+Space", "Ctrl+Shift+L"] as const;
@@ -47,6 +52,9 @@ interface SettingsViewProps {
 export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [restorePath, setRestorePath] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   const [theme, setTheme] = useState<ThemeMode>("dark");
   const [workStart, setWorkStart] = useState("09:00");
@@ -272,17 +280,32 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     }
   };
 
-  const handleRestoreBackup = async () => {
+  const handlePickBackup = async () => {
     setError(null);
     setBackupMsg(null);
+    setRestoreError(null);
     try {
-      const ok = await restoreDbBackup();
-      if (ok) {
-        setBackupMsg("Database restored successfully. Data has been refreshed.");
-        void healthCheck().then(setHealth).catch(() => {});
-      }
+      setRestorePath(await pickDbBackup());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to restore database");
+      setError(errorText(err, "Failed to open the backup file"));
+    }
+  };
+
+  const handleRestoreBackup = async () => {
+    if (!restorePath || restoring) return;
+    setRestoring(true);
+    setRestoreError(null);
+    try {
+      await restoreDbBackup(restorePath);
+      undoToasts.clear();
+      unlinkAllDrafts();
+      setRestorePath(null);
+      setBackupMsg("Database restored successfully. Data has been refreshed.");
+      void healthCheck().then(setHealth).catch(() => {});
+    } catch (err) {
+      setRestoreError(errorText(err, "Failed to restore database"));
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -292,6 +315,32 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
 
   return (
     <div className="space-y-8">
+      <Dialog
+        open={restorePath !== null}
+        onOpenChange={(open) => !open && setRestorePath(null)}
+        dismissible={!restoring}
+        size="sm"
+        title="Replace your current data?"
+        description="Everything in WorkPulse will be replaced by this backup. A safety copy of your current data is saved first."
+        footer={
+          <>
+            <Button disabled={restoring} onClick={() => setRestorePath(null)}>
+              Keep current data
+            </Button>
+            <Button variant="danger" loading={restoring} onClick={() => void handleRestoreBackup()}>
+              {restoring ? "Replacing..." : "Replace data"}
+            </Button>
+          </>
+        }
+      >
+        <p className="font-mono text-xs break-all text-fg-secondary">{restorePath}</p>
+        {restoreError && (
+          <Banner tone="danger" className="mt-3">
+            {restoreError}
+          </Banner>
+        )}
+      </Dialog>
+
       {error && <Banner tone="danger">{error}</Banner>}
 
       {/* Appearance */}
@@ -630,7 +679,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
             <Button icon={Download} onClick={() => void handleExportBackup()}>
               Backup Database (.db)
             </Button>
-            <Button icon={Upload} onClick={() => void handleRestoreBackup()}>
+            <Button icon={Upload} onClick={() => void handlePickBackup()}>
               Restore Backup
             </Button>
             <Button icon={Bell} onClick={() => void handleTestNotification()}>

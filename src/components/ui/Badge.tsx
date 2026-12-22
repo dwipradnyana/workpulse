@@ -6,7 +6,7 @@ export type BadgeTone = TagTone | "warning";
 
 const tones: Record<BadgeTone, string> = {
   neutral: "bg-surface-2 text-fg-muted",
-  accent: "bg-accent-soft text-accent",
+  accent: "bg-accent-soft text-accent-text",
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",

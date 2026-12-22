@@ -23,6 +23,8 @@ import type {
   Priority,
   SearchLogsParams,
   SettingsPatch,
+  ShutdownPrompt,
+  ShutdownReviewInfo,
   ShutdownSummary,
   StandupBragDoc,
   WorkLog,
@@ -36,6 +38,7 @@ interface PreviewStore {
   logs: WorkLog[];
   standups: StandupBragDoc[];
   meetings: MeetingNoteRecord[];
+  reviews?: ShutdownReviewInfo[];
   hasGroqKey: boolean;
   hasGeminiKey: boolean;
   settings: Omit<
@@ -158,6 +161,12 @@ function loadPreviewStore(): PreviewStore {
   };
   localStorage.setItem(PREVIEW_STORAGE_KEY, JSON.stringify(seeded));
   return seeded;
+}
+
+const TODAY_FULL = "Today already has 3 open priorities. Finish or park one first.";
+
+function openPriorities(store: PreviewStore, date: string): number {
+  return store.priorities.filter((p) => p.targetDate === date && p.status === "todo").length;
 }
 
 function savePreviewStore(store: PreviewStore, scope: string) {
@@ -284,19 +293,14 @@ export async function createPriority(title: string, targetDate?: string): Promis
   if (!isTauriRuntime()) {
     const store = loadPreviewStore();
     const effective = targetDate || computeBrowserWorkdayDate(store.settings.workdayCutoffHour);
-    const active = store.priorities.filter(
-      (p) => p.targetDate === effective && p.status !== "parked"
-    );
-    if (active.length >= 3) {
-      throw new Error("Maximum 3 active priorities per day.");
-    }
+    if (openPriorities(store, effective) >= 3) throw new Error(TODAY_FULL);
     const now = new Date().toISOString();
     const item: Priority = {
       id: store.nextId++,
       title: title.trim(),
       status: "todo",
       targetDate: effective,
-      sortOrder: active.length,
+      sortOrder: store.nextId,
       createdAt: now,
       updatedAt: now,
     };
@@ -326,6 +330,7 @@ export async function togglePriority(id: number): Promise<void> {
     const store = loadPreviewStore();
     const item = store.priorities.find((p) => p.id === id);
     if (item && item.status !== "parked") {
+      if (item.status === "done" && openPriorities(store, item.targetDate) >= 3) throw new Error(TODAY_FULL);
       item.status = item.status === "done" ? "todo" : "done";
       item.updatedAt = new Date().toISOString();
       savePreviewStore(store, "priorities");
@@ -353,12 +358,7 @@ export async function promotePriority(id: number, targetDate?: string): Promise<
   if (!isTauriRuntime()) {
     const store = loadPreviewStore();
     const effective = targetDate || computeBrowserWorkdayDate(store.settings.workdayCutoffHour);
-    const activeCount = store.priorities.filter(
-      (p) => p.targetDate === effective && p.status !== "parked"
-    ).length;
-    if (activeCount >= 3) {
-      throw new Error("Today already has 3 active priorities.");
-    }
+    if (openPriorities(store, effective) >= 3) throw new Error(TODAY_FULL);
     const item = store.priorities.find((p) => p.id === id);
     if (item) {
       item.status = "todo";
@@ -374,6 +374,7 @@ export async function promotePriority(id: number, targetDate?: string): Promise<
 export async function deletePriority(id: number): Promise<void> {
   if (!isTauriRuntime()) {
     const store = loadPreviewStore();
+    previewTrash.set(`priority:${id}`, store.priorities.find((p) => p.id === id));
     store.priorities = store.priorities.filter((p) => p.id !== id);
     savePreviewStore(store, "priorities");
     return;
@@ -468,6 +469,7 @@ export async function updateLog(params: {
 export async function deleteLog(id: number): Promise<void> {
   if (!isTauriRuntime()) {
     const store = loadPreviewStore();
+    previewTrash.set(`log:${id}`, store.logs.find((l) => l.id === id));
     store.logs = store.logs.filter((l) => l.id !== id);
     savePreviewStore(store, "logs");
     return;
@@ -700,6 +702,7 @@ export async function listStandupBrags(): Promise<StandupBragDoc[]> {
 export async function deleteStandupBrag(id: number): Promise<void> {
   if (!isTauriRuntime()) {
     const store = loadPreviewStore();
+    previewTrash.set(`standup:${id}`, store.standups.find((s) => s.id === id));
     store.standups = store.standups.filter((s) => s.id !== id);
     savePreviewStore(store, "standup");
     return;
@@ -730,7 +733,7 @@ export async function saveMeetingNote(params: {
       pic: it.pic || "not mentioned",
       deadline: it.deadline || "not mentioned",
       isMine: it.isMine,
-      promotedPriorityId: null,
+      promotedPriorityId: it.promotedPriorityId ?? null,
       done: false,
     }));
     const record: MeetingNoteRecord = {
@@ -781,17 +784,18 @@ export async function listMeetingNotes(query?: string): Promise<MeetingNoteRecor
 export async function promoteActionItem(actionItemId: number): Promise<number> {
   if (!isTauriRuntime()) {
     const store = loadPreviewStore();
-    for (const m of store.meetings) {
-      const found = m.actionItems.find((a) => a.id === actionItemId);
-      if (found) {
-        const created = await createPriority(found.task);
-        found.promotedPriorityId = created.id;
-        found.isMine = true;
-        savePreviewStore(store, "meetings");
-        return created.id;
-      }
+    const found = store.meetings.flatMap((m) => m.actionItems).find((a) => a.id === actionItemId);
+    if (!found) throw new Error("Action item not found.");
+    if (store.priorities.some((p) => p.id === found.promotedPriorityId)) {
+      throw new Error("This action item is already in your priorities.");
     }
-    throw new Error("Action item not found.");
+    const created = await createPriority(found.task);
+    const updated = loadPreviewStore();
+    for (const a of updated.meetings.flatMap((m) => m.actionItems)) {
+      if (a.id === actionItemId) Object.assign(a, { promotedPriorityId: created.id, isMine: true });
+    }
+    savePreviewStore(updated, "meetings");
+    return created.id;
   }
   return invoke<number>("promote_action_item", { actionItemId });
 }
@@ -799,6 +803,7 @@ export async function promoteActionItem(actionItemId: number): Promise<number> {
 export async function deleteMeetingNote(id: number): Promise<void> {
   if (!isTauriRuntime()) {
     const store = loadPreviewStore();
+    previewTrash.set(`meeting:${id}`, store.meetings.find((m) => m.id === id));
     store.meetings = store.meetings.filter((m) => m.id !== id);
     savePreviewStore(store, "meetings");
     return;
@@ -917,19 +922,15 @@ export async function resolveObsidianConflict(params: {
 // --- Shutdown Ritual & Morning Carry-Over ---
 
 export async function subscribeShutdownPrompt(
-  onPrompt: (date: string) => void
+  onPrompt: (prompt: ShutdownPrompt) => void
 ): Promise<UnlistenFn> {
-  if (!isTauriRuntime()) {
-    return () => {};
-  }
-  return listen<{ date: string }>("shutdown:prompt", (event) => {
-    onPrompt(event.payload?.date ?? "");
-  });
+  if (!isTauriRuntime()) return () => {};
+  return listen<ShutdownPrompt>("shutdown:prompt", (event) => onPrompt(event.payload));
 }
 
-export async function consumeShutdownPrompt(): Promise<string | null> {
+export async function consumeShutdownPrompt(): Promise<ShutdownPrompt | null> {
   if (!isTauriRuntime()) return null;
-  return invoke<string | null>("consume_shutdown_prompt");
+  return invoke<ShutdownPrompt | null>("consume_shutdown_prompt");
 }
 
 export async function getShutdownSummary(date?: string): Promise<ShutdownSummary> {
@@ -947,7 +948,7 @@ export async function getShutdownSummary(date?: string): Promise<ShutdownSummary
       unfinishedPriorities: unfinished,
       logsCount: store.logs.filter((l) => l.workdayDate === effective).length,
       focusMinutesTotal: 45,
-      existingReview: null,
+      existingReview: store.reviews?.find((r) => r.reviewDate === effective) ?? null,
       obsidianSyncEnabled: store.settings.obsidianSyncEnabled,
       obsidianTargetRelPath: `${store.settings.obsidianSubfolder}/Daily/${effective}.md`,
     };
@@ -959,18 +960,21 @@ export async function completeShutdown(params: {
   date?: string;
   smallWin: string;
   reflection: string;
-  parkIds: number[];
+  /** Priorities ticked as finished; the rest are offered again the next morning. */
+  doneIds: number[];
 }): Promise<CompleteShutdownResult> {
   if (!isTauriRuntime()) {
-    for (const pid of params.parkIds) {
-      await parkPriority(pid);
-    }
+    const store = loadPreviewStore();
+    const review = {
+      reviewDate: params.date || computeBrowserWorkdayDate(store.settings.workdayCutoffHour),
+      smallWin: params.smallWin.trim(),
+      reflection: params.reflection.trim(),
+    };
+    store.reviews = [...(store.reviews ?? []).filter((r) => r.reviewDate !== review.reviewDate), review];
+    for (const p of store.priorities) if (params.doneIds.includes(p.id)) p.status = "done";
+    savePreviewStore(store, "priorities");
     return {
-      review: {
-        reviewDate: params.date || computeBrowserWorkdayDate("04:00"),
-        smallWin: params.smallWin,
-        reflection: params.reflection,
-      },
+      review,
       obsidianReport: null,
       obsidianError: null,
     };
@@ -979,7 +983,7 @@ export async function completeShutdown(params: {
     date: params.date ?? null,
     smallWin: params.smallWin,
     reflection: params.reflection,
-    parkIds: params.parkIds,
+    doneIds: params.doneIds,
   });
 }
 
@@ -989,8 +993,57 @@ export async function skipShutdown(date?: string, reason?: string): Promise<void
 }
 
 export async function getMorningCarryover(): Promise<MorningCarryOverPayload | null> {
-  if (!isTauriRuntime()) return null;
+  if (!isTauriRuntime()) {
+    const store = loadPreviewStore();
+    const today = computeBrowserWorkdayDate(store.settings.workdayCutoffHour);
+    const unfinishedPriorities = store.priorities
+      .filter((p) => p.targetDate < today && p.status === "todo")
+      .sort((a, b) => b.targetDate.localeCompare(a.targetDate));
+    const last = (store.reviews ?? [])
+      .filter((r) => r.reviewDate < today)
+      .sort((a, b) => b.reviewDate.localeCompare(a.reviewDate))[0];
+    const note = last?.reflection ? { date: last.reviewDate, text: last.reflection } : null;
+    return note || unfinishedPriorities.length > 0 ? { unfinishedPriorities, note } : null;
+  }
   return invoke<MorningCarryOverPayload | null>("get_morning_carryover");
+}
+
+// --- Undo delete ---
+
+export type DeletableKind = "priority" | "log" | "meeting" | "standup";
+
+/** Deleted preview records, kept for undo while the page is open. */
+const previewTrash = new Map<string, unknown>();
+
+/** Brings a deleted item back. `parked`: today was full, so it went to the Parking Lot. */
+export async function undoDelete(kind: DeletableKind, id: number): Promise<{ parked: boolean }> {
+  if (!isTauriRuntime()) {
+    const record = previewTrash.get(`${kind}:${id}`);
+    if (!record) throw new Error("This item is no longer available to restore.");
+    previewTrash.delete(`${kind}:${id}`);
+    const store = loadPreviewStore();
+    let parked = false;
+    if (kind === "priority") {
+      const item = record as Priority;
+      parked = item.status === "todo" && openPriorities(store, item.targetDate) >= 3;
+      store.priorities.push(parked ? { ...item, status: "parked" } : item);
+      store.priorities.sort((a, b) => a.id - b.id);
+      savePreviewStore(store, "priorities");
+    } else if (kind === "log") {
+      store.logs.push(record as WorkLog);
+      savePreviewStore(store, "logs");
+    } else if (kind === "meeting") {
+      store.meetings.push(record as MeetingNoteRecord);
+      store.meetings.sort((a, b) => b.id - a.id);
+      savePreviewStore(store, "meetings");
+    } else {
+      store.standups.push(record as StandupBragDoc);
+      store.standups.sort((a, b) => b.id - a.id);
+      savePreviewStore(store, "standup");
+    }
+    return { parked };
+  }
+  return invoke<{ parked: boolean }>("undo_delete", { kind, id });
 }
 
 // --- Backup, Restore & Autostart ---
@@ -1009,7 +1062,8 @@ export async function exportDbBackup(): Promise<string | null> {
   return invoke<string>("export_db_backup", { destPath: dest });
 }
 
-export async function restoreDbBackup(): Promise<boolean> {
+/** Lets the user choose a backup. Nothing is changed until `restoreDbBackup`. */
+export async function pickDbBackup(): Promise<string | null> {
   if (!isTauriRuntime()) {
     throw new Error("SQLite database restore is available in the Tauri desktop app.");
   }
@@ -1018,9 +1072,11 @@ export async function restoreDbBackup(): Promise<boolean> {
     multiple: false,
     filters: [{ name: "SQLite Database", extensions: ["db"] }],
   });
-  if (typeof src !== "string") return false;
-  await invoke("restore_db_backup", { srcPath: src });
-  return true;
+  return typeof src === "string" ? src : null;
+}
+
+export async function restoreDbBackup(srcPath: string): Promise<void> {
+  await invoke("restore_db_backup", { srcPath });
 }
 
 export async function getAutostartEnabled(): Promise<boolean> {

@@ -21,7 +21,7 @@ const neutralText: Partial<Record<ButtonVariant, string>> = {
 
 const toneText: Record<ButtonTone, string> = {
   danger: "text-fg-muted hover:text-danger",
-  accent: "text-accent hover:text-accent-hover",
+  accent: "text-accent-text",
   success: "text-success",
 };
 

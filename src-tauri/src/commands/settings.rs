@@ -13,9 +13,18 @@ pub struct HotkeyStatus {
     pub error: Option<String>,
 }
 
+/// Asks the main window to end the workday: right away when the user chose it in the tray,
+/// or as a banner when it is only the daily reminder.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ShutdownPrompt {
+    pub date: String,
+    pub open_now: bool,
+}
+
 pub struct RuntimeState {
     pub hotkey_status: Mutex<HotkeyStatus>,
-    pub pending_shutdown_date: Mutex<Option<String>>,
+    pub pending_shutdown: Mutex<Option<ShutdownPrompt>>,
     pub last_shutdown_notified_date: Mutex<Option<String>>,
 }
 
@@ -323,9 +332,9 @@ pub fn update_hotkey(
 }
 
 #[tauri::command]
-pub fn consume_shutdown_prompt(runtime: State<'_, RuntimeState>) -> Option<String> {
+pub fn consume_shutdown_prompt(runtime: State<'_, RuntimeState>) -> Option<ShutdownPrompt> {
     runtime
-        .pending_shutdown_date
+        .pending_shutdown
         .lock()
         .ok()
         .and_then(|mut guard| guard.take())

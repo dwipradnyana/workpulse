@@ -3,6 +3,7 @@ import { Zap } from "lucide-react";
 import { AppShell } from "../components/shell/AppShell";
 import { NAV_ITEMS, Sidebar } from "../components/shell/Sidebar";
 import { TopBar } from "../components/shell/TopBar";
+import { UndoToasts } from "../components/shell/UndoToasts";
 import { useSidebar } from "../components/shell/useSidebar";
 import { Banner, Button, Kbd, TooltipProvider } from "../components/ui";
 import { AiAssistantView } from "../features/ai/AiAssistantView";
@@ -27,7 +28,7 @@ import {
 } from "../lib/tauri";
 import { formatWorkdayLabel } from "../lib/tags";
 import { applyTheme } from "../lib/theme";
-import type { AppSettings, CockpitTab, FocusSnapshot, ThemeMode } from "../lib/types";
+import type { AppSettings, CockpitTab, FocusSnapshot, ShutdownPrompt, ThemeMode } from "../lib/types";
 
 const PAGE_DESCRIPTIONS: Record<Exclude<CockpitTab, "today">, string> = {
   ai: "Turn your logs into a standup, a brag doc, or a polished message",
@@ -58,6 +59,7 @@ export function MainCockpit() {
   const [focusState, setFocusState] = useState<FocusSnapshot>(INITIAL_FOCUS);
   const [shutdownOpen, setShutdownOpen] = useState(false);
   const [shutdownDate, setShutdownDate] = useState<string | undefined>(undefined);
+  const [reminderDate, setReminderDate] = useState<string | null>(null);
   const [toastBanner, setToastBanner] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const sidebar = useSidebar();
@@ -78,12 +80,17 @@ export function MainCockpit() {
     loadSettings();
     loadFocus();
 
-    void consumeShutdownPrompt().then((pendingDate) => {
-      if (pendingDate) {
-        setShutdownDate(pendingDate);
+    const handlePrompt = ({ date, openNow }: ShutdownPrompt) => {
+      if (openNow) {
+        setReminderDate(null);
+        setShutdownDate(date || undefined);
         setShutdownOpen(true);
+      } else {
+        setReminderDate(date);
       }
-    });
+    };
+
+    void consumeShutdownPrompt().then((prompt) => prompt && handlePrompt(prompt));
 
     let unlistenData: (() => void) | undefined;
     let unlistenFocus: (() => void) | undefined;
@@ -103,9 +110,10 @@ export function MainCockpit() {
       unlistenFocus = fn;
     });
 
-    void subscribeShutdownPrompt((date) => {
-      setShutdownDate(date || undefined);
-      setShutdownOpen(true);
+    void subscribeShutdownPrompt((prompt) => {
+      handlePrompt(prompt);
+      // Handled here, so a reopened window doesn't show it again.
+      void consumeShutdownPrompt();
     }).then((fn) => {
       unlistenShutdown = fn;
     });
@@ -170,6 +178,20 @@ export function MainCockpit() {
           {settings.hotkeyStatus.error ?? `Shortcut ${settings.hotkey} conflicts with another app.`}
         </Banner>
       )}
+      {/* Yesterday's reminder is no use today. */}
+      {reminderDate && reminderDate === workdayDate && !shutdownOpen && (
+        <Banner
+          tone="info"
+          action={
+            <Button size="sm" onClick={openShutdown}>
+              End Workday Ritual
+            </Button>
+          }
+          onDismiss={() => setReminderDate(null)}
+        >
+          Ready to wrap up your day? Review today and leave a note for tomorrow.
+        </Banner>
+      )}
       {toastBanner && (
         <Banner tone="success" onDismiss={() => setToastBanner(null)}>
           {toastBanner}
@@ -198,6 +220,7 @@ export function MainCockpit() {
           targetDate={shutdownDate ?? (workdayDate || undefined)}
           onClose={() => setShutdownOpen(false)}
           onCompleted={(msg) => {
+            setReminderDate(null);
             setToastBanner(msg);
             window.setTimeout(() => setToastBanner(null), 5000);
           }}
@@ -255,6 +278,7 @@ export function MainCockpit() {
 
         {activeTab === "settings" && <SettingsView onSettingsUpdated={setSettings} />}
       </AppShell>
+      <UndoToasts />
     </TooltipProvider>
   );
 }

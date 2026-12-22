@@ -7,3 +7,4 @@ pub mod priorities;
 pub mod settings;
 pub mod shutdown;
 pub mod system;
+pub mod undo;

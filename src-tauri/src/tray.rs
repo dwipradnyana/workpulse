@@ -1,4 +1,4 @@
-use crate::commands::settings::RuntimeState;
+use crate::commands::settings::{RuntimeState, ShutdownPrompt};
 use crate::db::{current_workday_for_conn, DbState};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
@@ -113,11 +113,12 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                         .unwrap_or_default();
                     result
                 };
-                if let Ok(mut pending) = app_handle.state::<RuntimeState>().pending_shutdown_date.lock() {
-                    *pending = Some(workday.clone());
+                let prompt = ShutdownPrompt { date: workday, open_now: true };
+                if let Ok(mut pending) = app_handle.state::<RuntimeState>().pending_shutdown.lock() {
+                    *pending = Some(prompt.clone());
                 }
                 show_main(app_handle);
-                let _ = app_handle.emit("shutdown:prompt", serde_json::json!({ "date": workday }));
+                let _ = app_handle.emit("shutdown:prompt", prompt);
             }
             "test_notify" => {
                 let _ = send_notification(

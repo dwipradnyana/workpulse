@@ -3,8 +3,11 @@ import { Check, Copy, Sparkles } from "lucide-react";
 import { Banner, Button, Card, CardHeader, SegmentedControl, Textarea } from "../../components/ui";
 import { isAiProviderReady } from "../../lib/aiStatus";
 import { cn } from "../../lib/cn";
+import { polisherDraft } from "../../lib/editors";
+import { errorText } from "../../lib/errorText";
 import { polishMessage } from "../../lib/tauri";
 import type { AppSettings } from "../../lib/types";
+import { replaceWithUndo, useDraft } from "../../lib/useDraft";
 
 const TONES = [
   { id: "concise", label: "Concise / Exec", desc: "Brief & to the point" },
@@ -22,10 +25,8 @@ export function MessagePolisherPanel({
   settings,
   onOpenSettings,
 }: MessagePolisherPanelProps) {
-  const [draft, setDraft] = useState("");
-  const [tone, setTone] = useState<string>("concise");
-  const [lang, setLang] = useState<"en" | "id">("en");
-  const [output, setOutput] = useState("");
+  const { value, stored } = useDraft(polisherDraft);
+  const { draft, tone, lang, output } = value;
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,9 +39,14 @@ export function MessagePolisherPanel({
     setLoading(true);
     try {
       const res = await polishMessage({ draft, tone, lang });
-      setOutput(res.output);
+      replaceWithUndo(
+        polisherDraft,
+        "Previous message replaced",
+        () => polisherDraft.patch({ output: res.output }),
+        Boolean(polisherDraft.get().value.output.trim()),
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to polish message");
+      setError(errorText(err, "Failed to polish message"));
     } finally {
       setLoading(false);
     }
@@ -68,7 +74,7 @@ export function MessagePolisherPanel({
                 ariaLabel="Output language"
                 size="sm"
                 value={lang}
-                onChange={setLang}
+                onChange={(next) => polisherDraft.patch({ lang: next })}
                 options={[
                   { value: "en", label: "EN" },
                   { value: "id", label: "ID" },
@@ -80,7 +86,7 @@ export function MessagePolisherPanel({
           <Textarea
             rows={8}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => polisherDraft.patch({ draft: e.target.value })}
             placeholder="Write a rough draft... (e.g. hey staging API is still failing, what happens to tomorrow's release?)"
           />
 
@@ -93,7 +99,7 @@ export function MessagePolisherPanel({
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  onClick={() => setTone(t.id)}
+                  onClick={() => polisherDraft.patch({ tone: t.id })}
                   className={cn(
                     "rounded-control border p-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active ? "border-accent bg-accent-soft" : "border-border hover:border-border-strong hover:bg-hover",
@@ -118,7 +124,20 @@ export function MessagePolisherPanel({
               {loading ? "Polishing..." : "Polish Message"}
             </Button>
             {!aiReady && <Button onClick={onOpenSettings}>Setup AI</Button>}
+            {(draft || output) && (
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  replaceWithUndo(polisherDraft, "Message cleared", () =>
+                    polisherDraft.patch({ draft: "", output: "" }),
+                  )
+                }
+              >
+                Clear
+              </Button>
+            )}
           </div>
+          {stored && <p className="text-xs text-fg-muted">Draft saved on this PC</p>}
         </Card>
 
         <Card className="flex flex-col gap-4 @[960px]:col-span-6">
@@ -142,7 +161,7 @@ export function MessagePolisherPanel({
           <Textarea
             rows={14}
             value={output}
-            onChange={(e) => setOutput(e.target.value)}
+            onChange={(e) => polisherDraft.patch({ output: e.target.value })}
             placeholder="Your polished message will appear here so you can review and adjust it before sending..."
             className="flex-1"
           />
