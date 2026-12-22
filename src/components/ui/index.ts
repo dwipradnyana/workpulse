@@ -9,6 +9,7 @@ export { Input, controlBase } from "./Input";
 export { Kbd } from "./Kbd";
 export { PageHeader } from "./PageHeader";
 export { SegmentedControl, type SegmentedOption } from "./SegmentedControl";
+export { SettingInput } from "./SettingInput";
 export { Select } from "./Select";
 export { Spinner } from "./Spinner";
 export { Switch } from "./Switch";

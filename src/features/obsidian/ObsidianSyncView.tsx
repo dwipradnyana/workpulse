@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../../lib/errorText";
 import { AlertTriangle, CheckCircle2, FolderOpen, RefreshCw, ShieldCheck } from "lucide-react";
-import { Banner, Button, Card, CardHeader, Field, Input, Switch } from "../../components/ui";
+import { Banner, Button, Card, CardHeader, Field, SettingInput, Switch } from "../../components/ui";
 import { cn } from "../../lib/cn";
+import { useSaveSettings } from "../../lib/useSaveSettings";
 import {
   listObsidianSyncState,
   pickObsidianVault,
   resolveObsidianConflict,
   syncObsidianAll,
   syncObsidianDate,
-  updateSettings,
 } from "../../lib/tauri";
 import type {
   AppSettings,
   ObsidianSyncRecord,
   ObsidianSyncReport,
+  SettingsPatch,
   SyncConflict,
 } from "../../lib/types";
 
@@ -33,23 +34,16 @@ export function ObsidianSyncView({
   settings,
   onSettingsUpdated,
 }: ObsidianSyncViewProps) {
-  const [vaultPath, setVaultPath] = useState(settings?.obsidianVaultPath ?? "");
-  const [subfolder, setSubfolder] = useState(settings?.obsidianSubfolder ?? "WorkPulse");
-  const [autoSync, setAutoSync] = useState(settings?.obsidianSyncEnabled ?? false);
-
+  const { save, settled } = useSaveSettings(settings, onSettingsUpdated);
+  const vaultPath = settings?.obsidianVaultPath ?? "";
+  const subfolder = settings?.obsidianSubfolder || "WorkPulse";
   const [syncState, setSyncState] = useState<ObsidianSyncRecord[]>([]);
   const [lastReport, setLastReport] = useState<ObsidianSyncReport | null>(null);
   const [conflicts, setConflicts] = useState<SyncConflict[]>([]);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!settings) return;
-    setVaultPath(settings.obsidianVaultPath);
-    setSubfolder(settings.obsidianSubfolder || "WorkPulse");
-    setAutoSync(settings.obsidianSyncEnabled);
-  }, [settings]);
 
   const refreshState = useCallback(async () => {
     try {
@@ -64,47 +58,40 @@ export function ObsidianSyncView({
     void refreshState();
   }, [refreshState]);
 
+  const saveChange = async (patch: SettingsPatch) => {
+    setSaved(false);
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await save(patch);
+      setSaved(true);
+    } catch (err) {
+      setError(errorText(err, "Couldn't save that change. Try again."));
+    }
+  };
+
   const handlePickVault = async () => {
     setError(null);
     try {
       const picked = await pickObsidianVault();
       if (picked) {
-        setVaultPath(picked);
+        await saveChange({ obsidianVaultPath: picked });
       }
     } catch (err) {
       setError(errorText(err, "Couldn't open the folder. Try again."));
     }
   };
 
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setStatusMsg(null);
-    try {
-      const updated = await updateSettings({
-        obsidianVaultPath: vaultPath,
-        obsidianSubfolder: subfolder || "WorkPulse",
-        obsidianSyncEnabled: autoSync,
-      });
-      onSettingsUpdated(updated);
-      setStatusMsg("Obsidian settings saved.");
-    } catch (err) {
-      setError(errorText(err, "Couldn't save the Obsidian settings. Try again."));
-    }
-  };
-
   const runSync = async (mode: "today" | "all") => {
-    setBusy(true);
     setError(null);
     setStatusMsg(null);
+    if (!vaultPath) {
+      setError("Choose your vault folder first.");
+      return;
+    }
+    setBusy(true);
     try {
-      const updated = await updateSettings({
-        obsidianVaultPath: vaultPath,
-        obsidianSubfolder: subfolder || "WorkPulse",
-        obsidianSyncEnabled: autoSync,
-      });
-      onSettingsUpdated(updated);
-
+      await settled();
       const report =
         mode === "today" ? await syncObsidianDate() : await syncObsidianAll();
       setLastReport(report);
@@ -157,18 +144,24 @@ export function ObsidianSyncView({
         replaces your own edits without asking.
       </p>
 
-      {error && <Banner tone="danger">{error}</Banner>}
-      {statusMsg && <Banner tone="success">{statusMsg}</Banner>}
-
       <Card>
-        <CardHeader title="Vault" description="Where WorkPulse writes your Markdown files." />
-        <form onSubmit={(e) => void handleSaveConfig(e)} className="space-y-4">
+        <CardHeader
+          title="Vault"
+          description="Where WorkPulse writes your Markdown files. Changes are saved automatically."
+          actions={
+            <span role="status" className="text-[13px] text-success">
+              {saved && "✓ Saved"}
+            </span>
+          }
+        />
+        <div className="space-y-4">
           <Field label="Vault folder">
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
-                <Input
+                <SettingInput
                   value={vaultPath}
-                  onChange={(e) => setVaultPath(e.target.value)}
+                  parse={(text) => text.trim()}
+                  onSave={(value) => void saveChange({ obsidianVaultPath: value })}
                   placeholder="C:\Users\You\Documents\MyVault"
                   aria-label="Vault folder"
                   className="font-mono text-[13px]"
@@ -181,9 +174,9 @@ export function ObsidianSyncView({
           </Field>
 
           <Field label="Folder inside the vault" className="max-w-xs">
-            <Input
+            <SettingInput
               value={subfolder}
-              onChange={(e) => setSubfolder(e.target.value)}
+              onSave={(value) => void saveChange({ obsidianSubfolder: value })}
               placeholder="WorkPulse"
               aria-label="Folder inside the vault"
               className="font-mono text-[13px]"
@@ -191,17 +184,14 @@ export function ObsidianSyncView({
           </Field>
 
           <Switch
-            checked={autoSync}
-            onCheckedChange={setAutoSync}
+            checked={settings?.obsidianSyncEnabled ?? false}
+            onCheckedChange={(next) => void saveChange({ obsidianSyncEnabled: next })}
             label="Sync the daily note when I end my day"
           />
 
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-            <Button type="submit" variant="primary">
-              Save settings
-            </Button>
             <Button
-              disabled={busy || !vaultPath.trim()}
+              disabled={busy}
               onClick={() => void runSync("today")}
               icon={RefreshCw}
               className={cn(busy && "[&>svg]:animate-spin")}
@@ -209,7 +199,7 @@ export function ObsidianSyncView({
               Sync today
             </Button>
             <Button
-              disabled={busy || !vaultPath.trim()}
+              disabled={busy}
               onClick={() => void runSync("all")}
               icon={RefreshCw}
               tone="accent"
@@ -218,8 +208,12 @@ export function ObsidianSyncView({
               Sync everything
             </Button>
           </div>
-        </form>
+        </div>
       </Card>
+
+      {/* Below the form, so a message can't move a button away while it is being clicked. */}
+      {error && <Banner tone="danger">{error}</Banner>}
+      {statusMsg && <Banner tone="success">{statusMsg}</Banner>}
 
       {conflicts.length > 0 && (
         <section className="rounded-card border border-warning/35 bg-warning-soft p-5">

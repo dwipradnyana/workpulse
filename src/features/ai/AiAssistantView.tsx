@@ -508,7 +508,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
             ) : (
               <ul className="-mx-2 space-y-0.5">
                 {savedDocs.map((doc) => (
-                  <li key={doc.id} className="group flex items-center justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-hover">
+                  <li key={doc.id} className="flex items-center justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-hover">
                     <button
                       type="button"
                       onClick={() => openDoc(doc)}
@@ -528,7 +528,6 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                       size="sm"
                       onClick={() => void handleDelete(doc)}
                       tone="danger"
-                      className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                     />
                   </li>
                 ))}

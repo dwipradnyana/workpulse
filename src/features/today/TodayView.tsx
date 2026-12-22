@@ -18,12 +18,15 @@ import { cn } from "../../lib/cn";
 import { deleteWithUndo } from "../../lib/deleteWithUndo";
 import { errorText } from "../../lib/errorText";
 import { getGreeting } from "../../lib/greeting";
+import { ONBOARDING_FLAG, onboardingStatus } from "../../lib/onboarding";
+import { readFlag, writeFlag } from "../../lib/storedFlag";
 import {
   createLog,
   createPriority,
   deleteLog,
   deletePriority,
   getMorningCarryover,
+  getOnboardingSteps,
   listLogs,
   listPriorities,
   parkPriority,
@@ -35,20 +38,25 @@ import {
   updatePriority,
 } from "../../lib/tauri";
 import { formatLogTime, getTagTone, PRESET_TAGS } from "../../lib/tags";
-import type { MorningCarryOverPayload, Priority, WorkLog } from "../../lib/types";
+import type { MorningCarryOverPayload, OnboardingSteps, Priority, WorkLog } from "../../lib/types";
 import { MorningCarryOverBanner } from "../shutdown/MorningCarryOverBanner";
+import { GettingStartedCard } from "./GettingStartedCard";
 
 interface TodayViewProps {
   onWorkdayDateChange?: (workdayDate: string) => void;
   /** A focus session is running or paused; starting another would silently end it. */
   focusActive?: boolean;
+  hotkey: string;
+  onOpenSettings: () => void;
 }
 
-export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayViewProps) {
+export function TodayView({ onWorkdayDateChange, focusActive = false, hotkey, onOpenSettings }: TodayViewProps) {
   const [workdayDate, setWorkdayDate] = useState<string>("");
   const [todayPriorities, setTodayPriorities] = useState<Priority[]>([]);
   const [parkedPriorities, setParkedPriorities] = useState<Priority[]>([]);
   const [carryOver, setCarryOver] = useState<MorningCarryOverPayload | null>(null);
+  /** Null once the user knows their way around. */
+  const [onboarding, setOnboarding] = useState<OnboardingSteps | null>(null);
   const [logs, setLogs] = useState<WorkLog[]>([]);
   const [tagFilter, setTagFilter] = useState<string>("all");
 
@@ -76,6 +84,14 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
 
       const coData = await getMorningCarryover();
       setCarryOver(coData);
+
+      const flag = readFlag(ONBOARDING_FLAG);
+      if (flag !== "done") {
+        const steps = await getOnboardingSteps();
+        const status = onboardingStatus(flag, steps);
+        if (status !== flag) writeFlag(ONBOARDING_FLAG, status);
+        setOnboarding(status === "active" ? steps : null);
+      }
     } catch (err) {
       setError(errorText(err, "Couldn't load today's work. Try again."));
     }
@@ -191,6 +207,18 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
         />
       )}
 
+      {onboarding && (
+        <GettingStartedCard
+          steps={onboarding}
+          hotkey={hotkey}
+          onOpenSettings={onOpenSettings}
+          onHide={() => {
+            writeFlag(ONBOARDING_FLAG, "done");
+            setOnboarding(null);
+          }}
+        />
+      )}
+
       {/* Logging is the most frequent action, so it stays above the fold at any window size. */}
       <form
         onSubmit={(e) => void handleAddLog(e)}
@@ -258,7 +286,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                 return (
                   <li
                     key={item.id}
-                    className="group flex items-start gap-3 rounded-control px-2 py-2 transition-colors hover:bg-hover"
+                    className="flex items-start gap-3 rounded-control px-2 py-2 transition-colors hover:bg-hover"
                   >
                     <button
                       type="button"
@@ -301,7 +329,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                     </div>
 
                     {!isEditing && (
-                      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                      <div className="flex shrink-0 items-center gap-0.5">
                         {!isDone && (
                           <Tooltip content={focusActive ? "Finish the current focus session first" : "Start focus session"}>
                             <span className="inline-flex">
@@ -440,7 +468,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
               logs.map((log) => {
                 const isEditing = editingLogId === log.id;
                 return (
-                  <li key={log.id} className="group flex items-start gap-3 py-3">
+                  <li key={log.id} className="flex items-start gap-3 py-3">
                     <span className="mt-px w-11 shrink-0 font-mono text-xs leading-5 text-fg-subtle">
                       {formatLogTime(log.createdAt)}
                     </span>
@@ -486,7 +514,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                     </div>
 
                     {!isEditing && (
-                      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                      <div className="flex shrink-0 items-center gap-0.5">
                         <Tooltip content="Edit">
                           <IconButton
                             icon={Edit3}

@@ -3,6 +3,7 @@ pub mod backup;
 pub mod focus;
 pub mod logs;
 pub mod obsidian;
+pub mod onboarding;
 pub mod priorities;
 pub mod settings;
 pub mod shutdown;

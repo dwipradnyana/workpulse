@@ -16,6 +16,7 @@ import type {
   HotkeyStatus,
   MeetingNoteRecord,
   MorningCarryOverPayload,
+  OnboardingSteps,
   ObsidianSyncRecord,
   ObsidianSyncReport,
   PolishedMessageResult,
@@ -1006,6 +1007,18 @@ export async function getMorningCarryover(): Promise<MorningCarryOverPayload | n
     return note || unfinishedPriorities.length > 0 ? { unfinishedPriorities, note } : null;
   }
   return invoke<MorningCarryOverPayload | null>("get_morning_carryover");
+}
+
+export async function getOnboardingSteps(): Promise<OnboardingSteps> {
+  if (!isTauriRuntime()) {
+    const store = loadPreviewStore();
+    return {
+      hasPriority: store.priorities.length > 0,
+      hasLog: store.logs.length > 0,
+      hasEndedDay: (store.reviews ?? []).length > 0,
+    };
+  }
+  return invoke<OnboardingSteps>("get_onboarding_steps");
 }
 
 // --- Undo delete ---

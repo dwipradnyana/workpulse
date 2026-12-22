@@ -374,7 +374,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
             ) : (
               <ul className="mt-1 space-y-1">
                 {decisions.map((dec, idx) => (
-                  <li key={idx} className="group flex items-center gap-2 rounded-control px-2 py-1 hover:bg-hover">
+                  <li key={idx} className="flex items-center gap-2 rounded-control px-2 py-1 hover:bg-hover">
                     <span className="text-fg-subtle">•</span>
                     <input
                       type="text"
@@ -561,7 +561,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
         ) : (
           <ul className="-mx-2 space-y-0.5">
             {savedMeetings.map((m) => (
-              <li key={m.id} className="group flex items-center justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-hover">
+              <li key={m.id} className="flex items-center justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-hover">
                 <button type="button" onClick={() => openMeeting(m)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <FileText className="h-4 w-4 shrink-0 text-accent" />
                   <div className="min-w-0">
@@ -577,7 +577,6 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                   size="sm"
                   onClick={() => void handleDelete(m)}
                   tone="danger"
-                      className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                 />
               </li>
             ))}

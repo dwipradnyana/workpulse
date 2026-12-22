@@ -244,6 +244,13 @@ export interface MorningCarryOverPayload {
   note: { date: string; text: string } | null;
 }
 
+/** First steps the user has ever taken. */
+export interface OnboardingSteps {
+  hasPriority: boolean;
+  hasLog: boolean;
+  hasEndedDay: boolean;
+}
+
 export interface ShutdownPrompt {
   date: string;
   /** The user asked for it (tray menu), as opposed to the daily reminder. */

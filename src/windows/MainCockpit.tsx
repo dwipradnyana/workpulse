@@ -260,7 +260,14 @@ export function MainCockpit() {
         }
         banners={banners}
       >
-        {activeTab === "today" && <TodayView onWorkdayDateChange={setWorkdayDate} focusActive={focusState.status !== "idle"} />}
+        {activeTab === "today" && (
+          <TodayView
+            onWorkdayDateChange={setWorkdayDate}
+            focusActive={focusState.status !== "idle"}
+            hotkey={settings?.hotkey ?? "Ctrl+Alt+Space"}
+            onOpenSettings={() => setActiveTab("settings")}
+          />
+        )}
 
         {activeTab === "ai" && (
           <AiAssistantView settings={settings} onOpenSettings={() => setActiveTab("settings")} />
@@ -276,7 +283,7 @@ export function MainCockpit() {
           <ObsidianSyncView settings={settings} onSettingsUpdated={setSettings} />
         )}
 
-        {activeTab === "settings" && <SettingsView onSettingsUpdated={setSettings} />}
+        {activeTab === "settings" && settings && <SettingsView settings={settings} onSettingsUpdated={setSettings} />}
       </AppShell>
       <UndoToasts />
     </TooltipProvider>

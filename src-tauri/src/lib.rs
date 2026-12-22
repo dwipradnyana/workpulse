@@ -156,6 +156,7 @@ pub fn run() {
             commands::backup::export_db_backup,
             commands::backup::restore_db_backup,
             commands::undo::undo_delete,
+            commands::onboarding::get_onboarding_steps,
         ])
         .build(tauri::generate_context!())
         .expect("error while building WorkPulse tauri application");

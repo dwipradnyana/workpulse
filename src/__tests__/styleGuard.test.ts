@@ -36,3 +36,11 @@ describe("style guard: buttons take their colours from variant and tone", () => 
     });
   }
 });
+
+describe("style guard: actions don't wait for the mouse to appear", () => {
+  for (const file of expand("src").filter((path) => path.endsWith(".tsx"))) {
+    test(file, () => {
+      expect(readFileSync(file, "utf8")).not.toMatch(/group-hover:opacity-100/);
+    });
+  }
+});

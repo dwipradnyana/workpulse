@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Archive, ArrowUpRight, StickyNote, Sunrise } from "lucide-react";
 import { Button } from "../../components/ui";
-import { browserStorage } from "../../lib/drafts";
 import { errorText } from "../../lib/errorText";
-import { readDismissedNote, writeDismissedNote } from "../../lib/morningNote";
+import { readFlag, writeFlag } from "../../lib/storedFlag";
 import { formatWorkdayLabel } from "../../lib/tags";
 import { parkPriority, promotePriority } from "../../lib/tauri";
 import type { MorningCarryOverPayload } from "../../lib/types";
+
+/** Holds the workday whose note the user has already read. */
+const DISMISSED_NOTE = "wp.dismissedNote";
 
 interface MorningCarryOverBannerProps {
   carryOver: MorningCarryOverPayload;
@@ -16,7 +18,7 @@ interface MorningCarryOverBannerProps {
 }
 
 export function MorningCarryOverBanner({ carryOver, todayFull, onUpdated, onError }: MorningCarryOverBannerProps) {
-  const [dismissedNote, setDismissedNote] = useState(() => readDismissedNote(browserStorage()));
+  const [dismissedNote, setDismissedNote] = useState(() => readFlag(DISMISSED_NOTE));
   const { unfinishedPriorities: leftovers } = carryOver;
   const note = carryOver.note && carryOver.note.date !== dismissedNote ? carryOver.note : null;
 
@@ -35,7 +37,7 @@ export function MorningCarryOverBanner({ carryOver, todayFull, onUpdated, onErro
 
   const dismissNote = () => {
     if (!note) return;
-    writeDismissedNote(browserStorage(), note.date);
+    writeFlag(DISMISSED_NOTE, note.date);
     setDismissedNote(note.date);
   };
 
