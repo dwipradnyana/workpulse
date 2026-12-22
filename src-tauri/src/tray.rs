@@ -63,20 +63,20 @@ pub fn set_tray_tooltip(app: &AppHandle, tooltip: &str) {
 /// Builds the Windows system tray icon and quick-action context menu.
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let open_item =
-        MenuItem::with_id(app, "open_cockpit", "Open Workday Cockpit", true, None::<&str>)?;
+        MenuItem::with_id(app, "open_cockpit", "Open WorkPulse", true, None::<&str>)?;
     let quick_log_item =
         MenuItem::with_id(app, "quick_log", "Quick Log", true, None::<&str>)?;
     let shutdown_item = MenuItem::with_id(
         app,
         "shutdown_ritual",
-        "Start Shutdown Ritual",
+        "End my day",
         true,
         None::<&str>,
     )?;
     let test_notify_item = MenuItem::with_id(
         app,
         "test_notify",
-        "Send Test Notification",
+        "Send test notification",
         true,
         None::<&str>,
     )?;
@@ -97,7 +97,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id("workpulse-tray")
         .icon(icon)
         .menu(&menu)
-        .tooltip("WorkPulse — Workday Cockpit")
+        .tooltip("WorkPulse")
         .show_menu_on_left_click(false)
         .on_menu_event(|app_handle, event| match event.id.as_ref() {
             "open_cockpit" => show_main(app_handle),
@@ -123,8 +123,8 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             "test_notify" => {
                 let _ = send_notification(
                     app_handle,
-                    "WorkPulse Ready",
-                    "Windows toast notifications & system tray are active!",
+                    "Notifications work",
+                    "WorkPulse can remind you here.",
                 );
             }
             "quit" => {

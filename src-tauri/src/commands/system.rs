@@ -47,8 +47,8 @@ pub fn health_check(state: State<'_, DbState>) -> Result<HealthStatus, String> {
 pub fn send_test_notification(app: AppHandle) -> Result<(), String> {
     send_notification(
         &app,
-        "WorkPulse Notification Test",
-        "Windows desktop notifications are working properly.",
+        "Notifications work",
+        "WorkPulse can remind you here.",
     )
 }
 

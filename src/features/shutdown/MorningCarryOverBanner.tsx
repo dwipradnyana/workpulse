@@ -64,7 +64,7 @@ export function MorningCarryOverBanner({ carryOver, todayFull, onUpdated, onErro
               Not finished yet
             </div>
             {leftovers.length > 1 && (
-              <Button size="sm" variant="ghost" onClick={() => void run(parkAll, "Failed to park priorities")}>
+              <Button size="sm" variant="ghost" onClick={() => void run(parkAll, "Couldn't park priorities. Try again.")}>
                 Move all to Parking Lot
               </Button>
             )}
@@ -86,14 +86,14 @@ export function MorningCarryOverBanner({ carryOver, todayFull, onUpdated, onErro
                     variant="primary"
                     icon={ArrowUpRight}
                     disabled={todayFull}
-                    onClick={() => void run(() => promotePriority(p.id), "Failed to move priority")}
+                    onClick={() => void run(() => promotePriority(p.id), "Couldn't move priority. Try again.")}
                   >
                     Move to Today
                   </Button>
                   <Button
                     size="sm"
                     icon={Archive}
-                    onClick={() => void run(() => parkPriority(p.id), "Failed to park priority")}
+                    onClick={() => void run(() => parkPriority(p.id), "Couldn't park priority. Try again.")}
                   >
                     Parking Lot
                   </Button>

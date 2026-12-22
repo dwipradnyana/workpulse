@@ -64,7 +64,7 @@ export function HistoryView() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search keywords... (e.g. auth, redis, staging)"
+            placeholder="Search your logs..."
             aria-label="Search work logs"
             className="h-12 w-full rounded-full border border-border bg-surface pr-4 pl-11 text-[15px] text-fg shadow-sm outline-none transition-colors placeholder:text-fg-subtle hover:border-border-strong focus:border-accent focus:ring-2 focus:ring-ring"
           />
@@ -74,7 +74,7 @@ export function HistoryView() {
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by tag">
             {(["all", ...PRESET_TAGS] as const).map((tag) => (
               <FilterChip key={tag} active={tagFilter === tag} onClick={() => setTagFilter(tag)}>
-                {tag === "all" ? "All Tags" : tag}
+                {tag === "all" ? "All" : tag}
               </FilterChip>
             ))}
           </div>
@@ -90,13 +90,13 @@ export function HistoryView() {
         </div>
 
         <p className="text-[13px] text-fg-muted" aria-live="polite">
-          {loading ? "Searching..." : `${results.length} results`}
+          {loading ? "Searching..." : `${results.length} ${results.length === 1 ? "result" : "results"}`}
         </p>
       </div>
 
       {results.length === 0 ? (
         <Card padding="none">
-          <EmptyState icon={SearchX} title="No logs match the current filter." description="Try another keyword, tag or date range." />
+          <EmptyState icon={SearchX} title="No logs found" description="Try another keyword, tag or date range." />
         </Card>
       ) : (
         <div className="space-y-6">

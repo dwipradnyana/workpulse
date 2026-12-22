@@ -80,8 +80,8 @@ pub fn run() {
                             initial_status.error = Some(msg);
                             let _ = tray::send_notification(
                                 app.handle(),
-                                "Quick Log Shortcut Conflict",
-                                "Global shortcut could not be registered. Open Settings to choose another combination.",
+                                "Quick Log shortcut isn't working",
+                                "Another app may be using it. Choose a different one in Settings.",
                             );
                         }
                     },

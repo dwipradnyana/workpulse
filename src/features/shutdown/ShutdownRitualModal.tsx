@@ -41,7 +41,7 @@ export function ShutdownRitualModal({
         }
       })
       .catch((err) => {
-        setError(errorText(err, "Failed to load workday summary"));
+        setError(errorText(err, "Couldn't load your day. Try again."));
       });
   }, [targetDate]);
 
@@ -71,14 +71,14 @@ export function ShutdownRitualModal({
       }
 
       const syncInfo = res.obsidianError
-        ? `. Saved, but the Obsidian sync failed: ${res.obsidianError}`
+        ? `, but the Obsidian sync failed: ${res.obsidianError}`
         : res.obsidianReport
-          ? ` & synced to Obsidian (${res.obsidianReport.written} written)`
+          ? ` and synced to Obsidian`
           : "";
-      onCompleted(`Shutdown Ritual completed${syncInfo}. Have a restful evening!`);
+      onCompleted(`Day saved${syncInfo}. Have a restful evening!`);
       onClose();
     } catch (err) {
-      setError(errorText(err, "Failed to complete Shutdown Ritual"));
+      setError(errorText(err, "Couldn't save your day. Try again."));
     } finally {
       setSubmitting(false);
     }
@@ -89,19 +89,19 @@ export function ShutdownRitualModal({
     setError(null);
     try {
       await skipShutdown(summary?.workdayDate, "Skipped / Day Off");
-      onCompleted("Shutdown Ritual skipped for today.");
+      onCompleted("Day skipped. Unfinished priorities will be offered again next time you start.");
       onClose();
     } catch (err) {
-      setError(errorText(err, "Failed to skip Shutdown Ritual"));
+      setError(errorText(err, "Couldn't skip the day. Try again."));
     } finally {
       setSubmitting(false);
     }
   };
 
   const metrics = [
-    { value: summary ? `${summary.prioritiesDone + doneIds.length} / ${summary.prioritiesTotal}` : "—", label: "Priorities Done" },
-    { value: summary ? `${summary.logsCount} logs` : "—", label: "Captured Today" },
-    { value: summary ? `${summary.focusMinutesTotal} min` : "—", label: "Deep Focus" },
+    { value: summary ? `${summary.prioritiesDone + doneIds.length} / ${summary.prioritiesTotal}` : "—", label: "Priorities done" },
+    { value: summary ? `${summary.logsCount} logs` : "—", label: "Logged today" },
+    { value: summary ? `${summary.focusMinutesTotal} min` : "—", label: "Focus time" },
   ];
 
   return (
@@ -111,19 +111,19 @@ export function ShutdownRitualModal({
       closeOnOutsideClick={false}
       closeOnEscape={false}
       size="md"
-      title="End of Workday Ritual"
+      title="End your day"
       description={<span className="font-mono">{summary?.workdayDate ?? targetDate ?? "Today"}</span>}
       footer={
         <div className="flex w-full items-center justify-between gap-2.5">
           <Button disabled={submitting} onClick={() => void handleSkip()}>
-            Skip / Day Off
+            Skip this day
           </Button>
           <Button variant="primary" loading={submitting} onClick={() => void handleComplete()} className="flex-1">
             {submitting
               ? "Saving..."
               : summary?.obsidianSyncEnabled
-                ? "Complete Shutdown & Sync Obsidian"
-                : "Complete Shutdown"}
+                ? "End my day & sync Obsidian"
+                : "End my day"}
           </Button>
         </div>
       }
@@ -154,9 +154,9 @@ export function ShutdownRitualModal({
               </div>
             }
           >
-            <div className="font-semibold text-fg">Obsidian file modified manually (SHA-256 mismatch)</div>
+            <div className="font-semibold text-fg">You edited this day's note in Obsidian</div>
             <p className="mt-0.5 text-[13px]">
-              Shutdown was saved in SQLite, but the Obsidian file was not overwritten automatically. Resolve the conflict in{" "}
+              Your day is saved in WorkPulse, and your Obsidian note was left as it is. Choose which version to keep in{" "}
               <strong className="font-semibold">Obsidian Sync</strong>.
             </p>
           </Banner>
@@ -222,10 +222,10 @@ export function ShutdownRitualModal({
 
         <div className="flex items-center justify-between gap-2 rounded-control bg-surface-2 px-3 py-2 text-xs">
           <span className="truncate font-mono text-fg-muted">
-            Mirror: {summary?.obsidianTargetRelPath ?? "WorkPulse/Daily/..."}
+            Obsidian note: {summary?.obsidianTargetRelPath ?? "WorkPulse/Daily/..."}
           </span>
           <span className={summary?.obsidianSyncEnabled ? "shrink-0 text-success" : "shrink-0 text-fg-subtle"}>
-            {summary?.obsidianSyncEnabled ? "✓ Auto-Sync Enabled" : "Obsidian Sync Off"}
+            {summary?.obsidianSyncEnabled ? "✓ Syncs automatically" : "Obsidian sync is off"}
           </span>
         </div>
       </div>

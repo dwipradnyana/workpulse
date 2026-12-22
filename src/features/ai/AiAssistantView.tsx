@@ -155,7 +155,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
       const rows = await searchLogs({ dateFrom: periodStart, dateTo: periodEnd });
       setLogs(rows);
     } catch (err) {
-      setError(errorText(err, "Failed to load logs for this period"));
+      setError(errorText(err, "Couldn't load logs for this period. Try again."));
     }
   }, [periodEnd, periodStart]);
 
@@ -237,7 +237,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
       // Text still open in the editor stays, and would be saved as a new summary.
       if (standupDraft.get().value.docId === doc.id) standupDraft.patch({ docId: null });
     } catch (err) {
-      setError(errorText(err, "Failed to delete summary"));
+      setError(errorText(err, "Couldn't delete summary. Try again."));
     }
   };
 
@@ -257,7 +257,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
         `Generated using ${res.provider} (${res.model}). Review and edit before saving.`
       );
     } catch (err) {
-      setError(errorText(err, "Failed to generate via AI"));
+      setError(errorText(err, "Couldn't create the summary. Try again."));
     } finally {
       setGenerating(false);
     }
@@ -266,7 +266,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
   const handleGenerateOffline = () => {
     setError(null);
     applyGenerated(buildOfflineTemplate(kind, selectedLogs, periodStart, periodEnd));
-    setStatusMsg("Offline template created. You can edit the output directly.");
+    setStatusMsg("Summary created without AI. You can edit it below.");
   };
 
   const handleSave = async (asNew = false) => {
@@ -286,7 +286,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
       standupDraft.load({ ...toEditor(saved), excludedIds, redacted });
       setStatusMsg(asNew ? "Saved as a new summary." : "Summary saved to history.");
     } catch (err) {
-      setError(errorText(err, "Failed to save summary"));
+      setError(errorText(err, "Couldn't save summary. Try again."));
     }
   };
 
@@ -337,7 +337,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-fg-muted">
-              Select work logs, review or redact text before sending, and edit the result before saving.
+              Choose your logs, check the text, then edit the result before saving.
             </p>
             <SegmentedControl
               ariaLabel="Summary type"
@@ -346,7 +346,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
               onChange={handleKindChange}
               options={[
                 { value: "standup", label: "Daily Standup" },
-                { value: "brag", label: "Weekly / Brag Doc" },
+                { value: "brag", label: "Weekly brag doc" },
               ]}
             />
           </div>
@@ -356,12 +356,12 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
               tone="warning"
               action={
                 <Button size="sm" onClick={onOpenSettings}>
-                  Open AI Settings
+                  Set up AI
                 </Button>
               }
             >
-              AI provider is not active or privacy consent is unchecked. You can still use{" "}
-              <strong className="font-semibold">Offline Template</strong> or configure a provider in Settings.
+              AI is off, or its privacy notice isn't accepted yet. You can still choose{" "}
+              <strong className="font-semibold">Without AI</strong> to build a summary from your logs.
             </Banner>
           )}
 
@@ -373,7 +373,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
             <Card className="flex flex-col gap-4 @[960px]:col-span-5">
               <CardHeader
                 className="mb-0"
-                title="1. Select & review input"
+                title="1. Choose your logs"
                 actions={
                   <span className="text-[13px] text-fg-muted tabular-nums">
                     {selectedIds.length}/{logs.length} logs
@@ -389,7 +389,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
 
               <div className="max-h-48 space-y-0.5 overflow-y-auto rounded-control border border-border bg-bg p-1.5">
                 {logs.length === 0 ? (
-                  <p className="py-4 text-center text-[13px] text-fg-subtle">No logs found in this date range.</p>
+                  <p className="py-4 text-center text-[13px] text-fg-subtle">No logs in these dates.</p>
                 ) : (
                   logs.map((log) => (
                     <label
@@ -411,7 +411,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                 )}
               </div>
 
-              <Field label="Pre-send preview" hint="Redact any sensitive details before sending to the AI.">
+              <Field label="Text to summarize" hint="Remove anything sensitive before you use AI.">
                 <Textarea
                   rows={6}
                   value={preSendText}
@@ -430,9 +430,9 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                   onClick={() => void handleGenerateAi()}
                   className="flex-1"
                 >
-                  {generating ? "Summarizing..." : "Generate AI"}
+                  {generating ? "Summarizing..." : "Summarize with AI"}
                 </Button>
-                <Button onClick={handleGenerateOffline}>Offline Template</Button>
+                <Button onClick={handleGenerateOffline}>Without AI</Button>
               </div>
             </Card>
 
@@ -440,7 +440,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
             <Card className="flex flex-col gap-4 @[960px]:col-span-7">
               <CardHeader
                 className="mb-0"
-                title="2. Edit & save Markdown output"
+                title="2. Edit and save"
                 actions={
                   editingDocId || stored ? (
                     <>
@@ -465,13 +465,13 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                 rows={14}
                 value={outputMd}
                 onChange={(e) => standupDraft.patch({ outputMd: e.target.value })}
-                placeholder="Your Standup or Brag summary appears here and can be edited directly..."
+                placeholder="Your summary appears here. You can edit it before saving."
                 className="flex-1 font-mono text-[13px] leading-[21px]"
               />
 
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="primary" icon={Save} disabled={!outputMd.trim()} onClick={() => void handleSave()}>
-                  {editingDocId ? "Update History" : "Save to History"}
+                  {editingDocId ? "Save changes" : "Save summary"}
                 </Button>
                 {editingDocId && (
                   <Button disabled={!outputMd.trim()} onClick={() => void handleSave(true)}>
@@ -484,10 +484,10 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                   onClick={() => void handleCopy()}
                   className={copied ? "[&>svg]:text-success" : undefined}
                 >
-                  {copied ? "Copied" : "Copy Markdown"}
+                  {copied ? "Copied" : "Copy"}
                 </Button>
                 <Button icon={Download} disabled={!outputMd.trim()} onClick={handleDownloadMd}>
-                  Export .md
+                  Download .md
                 </Button>
               </div>
               {stored && <p className="text-xs text-fg-muted">Draft saved on this PC</p>}
@@ -497,13 +497,13 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
           {/* Saved docs */}
           <Card>
             <CardHeader
-              title="Saved Standup & Brag history"
-              actions={<span className="text-[13px] text-fg-muted tabular-nums">{savedDocs.length} docs</span>}
+              title="Saved summaries"
+              actions={<span className="text-[13px] text-fg-muted tabular-nums">{savedDocs.length} saved</span>}
             />
 
             {savedDocs.length === 0 ? (
               <p className="text-[13px] text-fg-subtle">
-                No saved summaries yet. Generate one and click &ldquo;Save to History&rdquo;.
+                No saved summaries yet. Create one and click &ldquo;Save summary&rdquo;.
               </p>
             ) : (
               <ul className="-mx-2 space-y-0.5">

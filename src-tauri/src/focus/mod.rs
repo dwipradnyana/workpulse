@@ -166,7 +166,7 @@ pub fn spawn_focus_ticker(app: AppHandle) {
 
             // Detect OS sleep / hibernation gap (> 15s between 1s ticks).
             if is_sleep_gap(jumped_seconds) {
-                pause_from_background(&app, &runtime, &db, "sleep", "Focus Session Paused (Sleep)", "Your PC went to sleep or hibernated. Focus timer was paused automatically.");
+                pause_from_background(&app, &runtime, &db, "sleep", "Focus paused", "Your PC went to sleep, so the timer was paused.");
                 continue;
             }
 
@@ -185,7 +185,7 @@ pub fn spawn_focus_ticker(app: AppHandle) {
             };
 
             if idle_threshold_secs > 0 && idle_win::get_idle_seconds() >= idle_threshold_secs {
-                pause_from_background(&app, &runtime, &db, "idle", "Focus Session Paused (Idle)", "No keyboard or mouse activity detected. Focus timer was paused automatically.");
+                pause_from_background(&app, &runtime, &db, "idle", "Focus paused", "You seemed to be away, so the timer was paused.");
                 continue;
             }
 
@@ -240,12 +240,12 @@ pub fn spawn_focus_ticker(app: AppHandle) {
                     emit_focus_tick(&app, &snap);
                 }
 
-                set_tray_tooltip(&app, "WorkPulse — Workday Cockpit");
+                set_tray_tooltip(&app, "WorkPulse");
                 let body = match priority_title {
-                    Some(title) => format!("{planned_minutes}-minute focus session for '{title}' completed!"),
-                    None => format!("{planned_minutes}-minute focus session completed!"),
+                    Some(title) => format!("{planned_minutes} minutes on '{title}'. Nice work!"),
+                    None => format!("{planned_minutes} minutes of focus. Nice work!"),
                 };
-                let _ = send_notification(&app, "Focus Session Complete", &body);
+                let _ = send_notification(&app, "Focus session done", &body);
                 let _ = app.emit(
                     "focus:completed",
                     serde_json::json!({ "sessionId": session_id, "plannedMinutes": planned_minutes }),
@@ -279,8 +279,8 @@ pub fn spawn_focus_ticker(app: AppHandle) {
                 if eye_rest_on {
                     let _ = send_notification(
                         &app,
-                        "20-20-20 Eye Rest",
-                        "20 minutes of focus — look at something 20 feet away for 20 seconds.",
+                        "Rest your eyes",
+                        "Look at something about 6 meters away for 20 seconds.",
                     );
                     let _ = app.emit("wellness:nudge", serde_json::json!({ "kind": "eye_rest" }));
                 }
@@ -295,8 +295,8 @@ pub fn spawn_focus_ticker(app: AppHandle) {
                 if water_on {
                     let _ = send_notification(
                         &app,
-                        "Hydration Break",
-                        "1 hour of focus — grab a glass of water to stay refreshed.",
+                        "Time for some water",
+                        "You've focused for an hour. Grab a glass of water.",
                     );
                     let _ = app.emit("wellness:nudge", serde_json::json!({ "kind": "water" }));
                 }

@@ -31,10 +31,10 @@ import { applyTheme } from "../lib/theme";
 import type { AppSettings, CockpitTab, FocusSnapshot, ShutdownPrompt, ThemeMode } from "../lib/types";
 
 const PAGE_DESCRIPTIONS: Record<Exclude<CockpitTab, "today">, string> = {
-  ai: "Turn your logs into a standup, a brag doc, or a polished message",
+  ai: "Turn your logs into a standup or brag doc, or polish a message",
   meetings: "Summarize raw meeting notes into decisions and action items",
   history: "Search everything you've logged",
-  obsidian: "Export your workdays to your Obsidian vault",
+  obsidian: "Copy your workdays to your Obsidian vault",
   settings: "Appearance, AI provider, workday and data",
 };
 
@@ -184,7 +184,7 @@ export function MainCockpit() {
           tone="info"
           action={
             <Button size="sm" onClick={openShutdown}>
-              End Workday Ritual
+              End my day
             </Button>
           }
           onDismiss={() => setReminderDate(null)}
@@ -251,7 +251,7 @@ export function MainCockpit() {
               <>
                 <FocusPill focus={focusState} onError={setBannerError} />
                 <Button icon={Zap} size="sm" onClick={() => void toggleQuickCapture()} className="[&>svg]:text-accent">
-                  Quick Capture
+                  Quick Log
                   <Kbd className="ml-0.5">{settings?.hotkey ?? "Ctrl+Alt+Space"}</Kbd>
                 </Button>
               </>

@@ -10,10 +10,10 @@ import type { AppSettings } from "../../lib/types";
 import { replaceWithUndo, useDraft } from "../../lib/useDraft";
 
 const TONES = [
-  { id: "concise", label: "Concise / Exec", desc: "Brief & to the point" },
-  { id: "friendly", label: "Friendly Peer", desc: "Warm & collaborative" },
-  { id: "pushback", label: "Polite Pushback", desc: "Decline or negotiate politely" },
-  { id: "clear_ask", label: "Clear Ask", desc: "Explicit request & timeline" },
+  { id: "concise", label: "Concise", desc: "Brief and to the point" },
+  { id: "friendly", label: "Friendly", desc: "Warm and collaborative" },
+  { id: "pushback", label: "Polite pushback", desc: "Decline or negotiate politely" },
+  { id: "clear_ask", label: "Clear ask", desc: "Clear request and deadline" },
 ] as const;
 
 interface MessagePolisherPanelProps {
@@ -46,7 +46,7 @@ export function MessagePolisherPanel({
         Boolean(polisherDraft.get().value.output.trim()),
       );
     } catch (err) {
-      setError(errorText(err, "Failed to polish message"));
+      setError(errorText(err, "Couldn't polish message. Try again."));
     } finally {
       setLoading(false);
     }
@@ -121,9 +121,9 @@ export function MessagePolisherPanel({
               onClick={() => void handlePolish()}
               className="flex-1"
             >
-              {loading ? "Polishing..." : "Polish Message"}
+              {loading ? "Polishing..." : "Polish message"}
             </Button>
-            {!aiReady && <Button onClick={onOpenSettings}>Setup AI</Button>}
+            {!aiReady && <Button onClick={onOpenSettings}>Set up AI</Button>}
             {(draft || output) && (
               <Button
                 variant="ghost"
@@ -143,8 +143,8 @@ export function MessagePolisherPanel({
         <Card className="flex flex-col gap-4 @[960px]:col-span-6">
           <CardHeader
             className="mb-0"
-            title="Send-ready output"
-            description="Editable before you send"
+            title="Polished message"
+            description="You can edit it before sending"
             actions={
               <Button
                 size="sm"
@@ -162,7 +162,7 @@ export function MessagePolisherPanel({
             rows={14}
             value={output}
             onChange={(e) => polisherDraft.patch({ output: e.target.value })}
-            placeholder="Your polished message will appear here so you can review and adjust it before sending..."
+            placeholder="Your polished message appears here."
             className="flex-1"
           />
         </Card>

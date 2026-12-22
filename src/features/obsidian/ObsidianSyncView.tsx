@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { errorText } from "../../lib/errorText";
 import { AlertTriangle, CheckCircle2, FolderOpen, RefreshCw, ShieldCheck } from "lucide-react";
 import { Banner, Button, Card, CardHeader, Field, Input, Switch } from "../../components/ui";
 import { cn } from "../../lib/cn";
@@ -16,6 +17,12 @@ import type {
   ObsidianSyncReport,
   SyncConflict,
 } from "../../lib/types";
+
+const RESOLVED = {
+  conflict_copy: "Kept your file and saved the WorkPulse version next to it",
+  keep_obsidian: "Kept your Obsidian version",
+  overwrite: "Replaced with the WorkPulse version",
+};
 
 interface ObsidianSyncViewProps {
   settings: AppSettings | null;
@@ -65,7 +72,7 @@ export function ObsidianSyncView({
         setVaultPath(picked);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to select Vault folder");
+      setError(errorText(err, "Couldn't open the folder. Try again."));
     }
   };
 
@@ -80,9 +87,9 @@ export function ObsidianSyncView({
         obsidianSyncEnabled: autoSync,
       });
       onSettingsUpdated(updated);
-      setStatusMsg("Obsidian Sync configuration saved.");
+      setStatusMsg("Obsidian settings saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save Obsidian configuration");
+      setError(errorText(err, "Couldn't save the Obsidian settings. Try again."));
     }
   };
 
@@ -108,11 +115,11 @@ export function ObsidianSyncView({
         setError(report.errors.join(" | "));
       } else {
         setStatusMsg(
-          `Sync complete: ${report.written} written, ${report.skippedUnchanged} unchanged, ${report.conflicts.length} conflicts.`
+          `Synced: ${report.written} updated, ${report.skippedUnchanged} unchanged, ${report.conflicts.length} need your choice.`
         );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Obsidian sync failed");
+      setError(errorText(err, "Couldn't sync to Obsidian. Try again."));
     } finally {
       setBusy(false);
     }
@@ -132,22 +139,22 @@ export function ObsidianSyncView({
       });
       setConflicts((prev) => prev.filter((c) => c.filePath !== conflict.filePath));
       await refreshState();
-      setStatusMsg(`Conflict '${conflict.filePath}' resolved (${strategy}).`);
+      setStatusMsg(`${RESOLVED[strategy]} (${conflict.filePath})`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to resolve conflict");
+      setError(errorText(err, "Couldn't resolve conflict. Try again."));
     }
   };
 
   return (
     <div className="space-y-5">
       <p className="text-sm text-fg-muted">
-        One-way Markdown mirror to{" "}
+        WorkPulse copies your work as Markdown files to{" "}
         <code className="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px] text-fg-secondary">
           &lt;Vault&gt;/{subfolder || "WorkPulse"}/
         </code>{" "}
         (<code className="font-mono text-[13px]">Daily/</code>, <code className="font-mono text-[13px]">Meetings/</code>,{" "}
-        <code className="font-mono text-[13px]">Brag/</code>) with SHA-256 protection so manual edits in Obsidian are never
-        silently overwritten.
+        <code className="font-mono text-[13px]">Brag/</code>). It only writes to Obsidian, and never
+        replaces your own edits without asking.
       </p>
 
       {error && <Banner tone="danger">{error}</Banner>}
@@ -156,29 +163,29 @@ export function ObsidianSyncView({
       <Card>
         <CardHeader title="Vault" description="Where WorkPulse writes your Markdown files." />
         <form onSubmit={(e) => void handleSaveConfig(e)} className="space-y-4">
-          <Field label="Obsidian Vault Location">
+          <Field label="Vault folder">
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
                 <Input
                   value={vaultPath}
                   onChange={(e) => setVaultPath(e.target.value)}
                   placeholder="C:\Users\You\Documents\MyVault"
-                  aria-label="Obsidian Vault Location"
+                  aria-label="Vault folder"
                   className="font-mono text-[13px]"
                 />
               </div>
               <Button icon={FolderOpen} onClick={() => void handlePickVault()} className="[&>svg]:text-accent">
-                Browse Folder
+                Choose folder
               </Button>
             </div>
           </Field>
 
-          <Field label="Managed Subfolder Name" className="max-w-xs">
+          <Field label="Folder inside the vault" className="max-w-xs">
             <Input
               value={subfolder}
               onChange={(e) => setSubfolder(e.target.value)}
               placeholder="WorkPulse"
-              aria-label="Managed Subfolder Name"
+              aria-label="Folder inside the vault"
               className="font-mono text-[13px]"
             />
           </Field>
@@ -186,12 +193,12 @@ export function ObsidianSyncView({
           <Switch
             checked={autoSync}
             onCheckedChange={setAutoSync}
-            label="Automatically sync daily note when completing Shutdown Ritual"
+            label="Sync the daily note when I end my day"
           />
 
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
             <Button type="submit" variant="primary">
-              Save Settings
+              Save settings
             </Button>
             <Button
               disabled={busy || !vaultPath.trim()}
@@ -199,7 +206,7 @@ export function ObsidianSyncView({
               icon={RefreshCw}
               className={cn(busy && "[&>svg]:animate-spin")}
             >
-              Sync Today
+              Sync today
             </Button>
             <Button
               disabled={busy || !vaultPath.trim()}
@@ -208,7 +215,7 @@ export function ObsidianSyncView({
               tone="accent"
               className={cn(busy && "[&>svg]:animate-spin")}
             >
-              Sync All Now
+              Sync everything
             </Button>
           </div>
         </form>
@@ -218,10 +225,10 @@ export function ObsidianSyncView({
         <section className="rounded-card border border-warning/35 bg-warning-soft p-5">
           <div className="flex items-center gap-2 text-sm font-semibold text-fg">
             <AlertTriangle className="h-4 w-4 text-warning" />
-            Manual Obsidian Edits Detected ({conflicts.length} files)
+            Edited in Obsidian ({conflicts.length})
           </div>
           <p className="mt-1 text-[13px] text-fg-secondary">
-            The files below differ from the last synced hash. Choose how to resolve each without losing manual notes:
+            You changed these files in Obsidian since the last sync. Choose which version to keep:
           </p>
 
           <ul className="mt-3 space-y-2">
@@ -238,13 +245,13 @@ export function ObsidianSyncView({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <Button size="sm" variant="primary" onClick={() => void handleResolveConflict(c, "conflict_copy")}>
-                    Save .workpulse-copy.md
+                    Keep both
                   </Button>
                   <Button size="sm" onClick={() => void handleResolveConflict(c, "keep_obsidian")}>
-                    Keep Obsidian Edit
+                    Keep Obsidian version
                   </Button>
                   <Button size="sm" variant="danger" onClick={() => void handleResolveConflict(c, "overwrite")}>
-                    Overwrite from SQLite
+                    Use WorkPulse version
                   </Button>
                 </div>
               </li>
@@ -258,14 +265,13 @@ export function ObsidianSyncView({
           title={
             <span className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-success" />
-              Synced files log
+              Synced files
             </span>
           }
-          description="SHA-256 guard"
           actions={
             lastReport ? (
               <span className="text-[13px] text-success">
-                Last run: {lastReport.written} written · {lastReport.skippedUnchanged} unchanged
+                Last sync: {lastReport.written} updated · {lastReport.skippedUnchanged} unchanged
               </span>
             ) : undefined
           }
@@ -273,7 +279,7 @@ export function ObsidianSyncView({
 
         {syncState.length === 0 ? (
           <p className="text-[13px] text-fg-subtle">
-            No files synced yet. Select your Vault folder and click &ldquo;Sync All Now&rdquo;.
+            No files synced yet. Choose your vault folder, then click &ldquo;Sync everything&rdquo;.
           </p>
         ) : (
           <ul className="divide-y divide-border">

@@ -15,7 +15,7 @@ export function isAiProviderReady(settings: AppSettings | null): boolean {
 }
 
 export function getAiProviderLabel(settings: AppSettings | null): string {
-  if (!settings || settings.aiProvider === "none") return "Offline Mode";
+  if (!settings || settings.aiProvider === "none") return "AI off";
   switch (settings.aiProvider) {
     case "groq":
       return `Groq (${settings.groqModel})`;
@@ -24,6 +24,6 @@ export function getAiProviderLabel(settings: AppSettings | null): string {
     case "ollama":
       return `Ollama (${settings.ollamaModel})`;
     default:
-      return "Offline Mode";
+      return "AI off";
   }
 }

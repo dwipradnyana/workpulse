@@ -52,7 +52,7 @@ export function Sidebar({
 }) {
   const aiReady = isAiProviderReady(settings);
   const aiLabel = getAiProviderLabel(settings);
-  const storageLabel = isTauriRuntime() ? "SQLite Local Active" : "Browser Preview";
+  const storageLabel = isTauriRuntime() ? "Saved on this PC" : "Browser preview";
   const ThemeIcon = THEME_ICONS[themeMode];
 
   return (
@@ -90,12 +90,12 @@ export function Sidebar({
 
       <div className="mt-auto flex flex-col gap-1 pb-3">
         {collapsed ? (
-          <Tooltip content="End Workday Ritual" side="right">
-            <IconButton icon={Sunset} label="End Workday Ritual" onClick={onEndWorkday} tone="accent" className="mx-auto" />
+          <Tooltip content="End my day" side="right">
+            <IconButton icon={Sunset} label="End my day" onClick={onEndWorkday} tone="accent" className="mx-auto" />
           </Tooltip>
         ) : (
           <Button icon={Sunset} onClick={onEndWorkday} className="mb-1 w-full [&>svg]:text-accent">
-            End Workday Ritual
+            End my day
           </Button>
         )}
 

@@ -209,6 +209,6 @@ pub fn upsert_sync_state(
            synced_at = datetime('now')",
         params![file_path, entity_type, entity_key, last_hash],
     )
-    .map_err(|e| format!("Failed to save obsidian_sync_state: {e}"))?;
+    .map_err(|e| format!("Failed to save the sync state: {e}"))?;
     Ok(())
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { errorText } from "../lib/errorText";
 import { Zap } from "lucide-react";
 import {
   createLog,
@@ -99,7 +100,7 @@ export function QuickCapture() {
       setSelectedPriorityId("");
       await hideQuickCapture();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save log");
+      setError(errorText(err, "Couldn't save log. Try again."));
     } finally {
       setSaving(false);
     }
@@ -146,8 +147,8 @@ export function QuickCapture() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Quick log what you just finished... (type #win, #task, #blocker)"
-            aria-label="Quick log"
+            placeholder="What did you just finish? Add #win, #task or #blocker"
+            aria-label="New log entry"
             className="min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-subtle"
           />
           <button
@@ -155,7 +156,7 @@ export function QuickCapture() {
             disabled={saving || !text.trim()}
             className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control bg-accent px-2.5 text-[13px] font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-40"
           >
-            {saving ? "..." : "Save Log"}
+            {saving ? "Saving..." : "Save log"}
           </button>
         </div>
 
@@ -167,7 +168,7 @@ export function QuickCapture() {
               onChange={(e) => setSelectedPriorityId(e.target.value === "" ? "" : Number(e.target.value))}
               className="h-6 w-[150px] truncate rounded-[6px] border border-border bg-surface px-1.5 text-xs text-fg-secondary outline-none focus:border-accent"
             >
-              <option value="">Unlinked</option>
+              <option value="">None</option>
               {priorities.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.title}

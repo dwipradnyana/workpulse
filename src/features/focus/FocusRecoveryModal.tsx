@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { RotateCcw } from "lucide-react";
 import { Button, Dialog } from "../../components/ui";
 import { recoverInterruptedFocus } from "../../lib/tauri";
@@ -22,7 +23,7 @@ export function FocusRecoveryModal({
       await recoverInterruptedFocus(recovery.sessionId, action);
       onResolved();
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : "Failed to recover focus session");
+      onError?.(errorText(err, "Couldn't recover focus session. Try again."));
     }
   };
 
@@ -31,24 +32,24 @@ export function FocusRecoveryModal({
       open
       dismissible={false}
       size="sm"
-      title="Recover previous focus session?"
-      description="An unfinished focus session was found from before the app closed or restarted."
+      title="Continue your last focus session?"
+      description="WorkPulse closed before this session was finished."
       footer={
         <>
           <Button variant="ghost" onClick={() => void handleChoice("discard")} tone="danger">
             Discard
           </Button>
-          <Button onClick={() => void handleChoice("complete")}>Mark Complete</Button>
+          <Button onClick={() => void handleChoice("complete")}>Mark as done</Button>
           <Button variant="primary" icon={RotateCcw} onClick={() => void handleChoice("resume")}>
-            Resume Remaining
+            Continue
           </Button>
         </>
       }
     >
       <div className="rounded-control border border-border bg-bg p-3">
-        <div className="text-sm font-medium text-fg">{recovery.priorityTitle ?? "General Focus Session"}</div>
+        <div className="text-sm font-medium text-fg">{recovery.priorityTitle ?? "Focus session"}</div>
         <div className="mt-1 font-mono text-xs text-fg-muted">
-          Recorded time: {activeMins}m {activeSecs}s of {recovery.plannedMinutes}m target
+          {activeMins}m {activeSecs}s of {recovery.plannedMinutes}m
         </div>
       </div>
     </Dialog>

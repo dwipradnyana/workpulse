@@ -26,14 +26,14 @@ fn write_backup(conn: &Connection, dest_path: &str) -> Result<(), String> {
         .map_err(|e| format!("Failed to create backup file '{dest_path}': {e}"))?;
 
     let backup = Backup::new(conn, &mut dst_conn)
-        .map_err(|e| format!("Failed to start SQLite backup: {e}"))?;
+        .map_err(|e| format!("Failed to start the backup: {e}"))?;
 
     backup
         .run_to_completion(64, Duration::from_millis(10), None)
-        .map_err(|e| format!("Failed to finish SQLite backup: {e}"))
+        .map_err(|e| format!("Failed to finish the backup: {e}"))
 }
 
-/// Validates and restores a WorkPulse SQLite backup into the active database safely on Windows.
+/// Validates and restores a WorkPulse backup into the active database safely on Windows.
 #[tauri::command]
 pub fn restore_db_backup(
     app: AppHandle,
@@ -65,7 +65,7 @@ fn restore_from(db: &DbState, src_path: &str) -> Result<(), String> {
             .unwrap_or(false);
         if !exists {
             return Err(format!(
-                "Invalid WorkPulse backup file (missing '{required_table}' table)."
+                "This isn't a WorkPulse backup file (missing '{required_table}')."
             ));
         }
     }
@@ -73,7 +73,7 @@ fn restore_from(db: &DbState, src_path: &str) -> Result<(), String> {
     // Copy the backup into a private temporary database first: the user may be restoring
     // the pre-restore snapshot itself, which is overwritten below.
     let mut staged_conn =
-        Connection::open("").map_err(|e| format!("Failed to prepare SQLite restore: {e}"))?;
+        Connection::open("").map_err(|e| format!("Failed to prepare the restore: {e}"))?;
     Backup::new(&src_conn, &mut staged_conn)
         .and_then(|b| b.run_to_completion(64, Duration::from_millis(10), None))
         .map_err(|e| format!("Failed to read backup file '{trimmed}': {e}"))?;
@@ -100,11 +100,11 @@ fn restore_from(db: &DbState, src_path: &str) -> Result<(), String> {
         // `restore` borrows `live_conn` mutably; keep it in its own scope so the
         // borrow ends before the lock guard is dropped.
         let restore = Backup::new(&staged_conn, &mut *live_conn)
-            .map_err(|e| format!("Failed to start SQLite restore: {e}"))?;
+            .map_err(|e| format!("Failed to start the restore: {e}"))?;
 
         restore
             .run_to_completion(64, Duration::from_millis(10), None)
-            .map_err(|e| format!("Failed to finish SQLite restore: {e}"))?;
+            .map_err(|e| format!("Failed to finish the restore: {e}"))?;
     }
 
     Ok(())

@@ -77,7 +77,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       const coData = await getMorningCarryover();
       setCarryOver(coData);
     } catch (err) {
-      setError(errorText(err, "Failed to load Today view"));
+      setError(errorText(err, "Couldn't load today's work. Try again."));
     }
   }, [onWorkdayDateChange, tagFilter]);
 
@@ -106,7 +106,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       await createPriority(newPriorityTitle, workdayDate || undefined);
       setNewPriorityTitle("");
     } catch (err) {
-      setError(errorText(err, "Failed to add priority"));
+      setError(errorText(err, "Couldn't add priority. Try again."));
     }
   };
 
@@ -117,7 +117,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       await updatePriority(id, editingPriorityTitle);
       setEditingPriorityId(null);
     } catch (err) {
-      setError(errorText(err, "Failed to update priority"));
+      setError(errorText(err, "Couldn't update priority. Try again."));
     }
   };
 
@@ -133,7 +133,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       });
       setNewLogContent("");
     } catch (err) {
-      setError(errorText(err, "Failed to add log"));
+      setError(errorText(err, "Couldn't save the log. Try again."));
     }
   };
 
@@ -148,7 +148,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
       });
       setEditingLogId(null);
     } catch (err) {
-      setError(errorText(err, "Failed to update log"));
+      setError(errorText(err, "Couldn't update log. Try again."));
     }
   };
 
@@ -157,7 +157,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
     try {
       await promotePriority(id, workdayDate || undefined);
     } catch (err) {
-      setError(errorText(err, "Failed to promote priority"));
+      setError(errorText(err, "Couldn't move it to today. Try again."));
     }
   };
 
@@ -208,7 +208,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
           <IconButton
             type="submit"
             icon={SendHorizontal}
-            label="Add Log"
+            label="Save log"
             variant="primary"
           />
         </div>
@@ -222,7 +222,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
             wrapperClassName="min-w-0 max-w-[260px]"
             className="truncate border-transparent bg-transparent hover:border-border"
           >
-            <option value="">Unlinked</option>
+            <option value="">None</option>
             {todayPriorities.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
@@ -262,7 +262,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                   >
                     <button
                       type="button"
-                      onClick={() => run(() => togglePriority(item.id), "Failed to update priority")}
+                      onClick={() => run(() => togglePriority(item.id), "Couldn't update priority. Try again.")}
                       aria-label={isDone ? "Mark as incomplete" : "Mark as done"}
                       className={cn(
                         "mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors",
@@ -310,7 +310,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                                 label="Start focus session for this priority"
                                 size="sm"
                                 disabled={focusActive}
-                                onClick={() => run(() => startFocus(item.id), "Failed to start focus session")}
+                                onClick={() => run(() => startFocus(item.id), "Couldn't start focus session. Try again.")}
                                 tone="accent"
                               />
                             </span>
@@ -333,7 +333,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                               icon={Archive}
                               label="Move to Parking Lot"
                               size="sm"
-                              onClick={() => run(() => parkPriority(item.id), "Failed to park priority")}
+                              onClick={() => run(() => parkPriority(item.id), "Couldn't park priority. Try again.")}
                             />
                           </Tooltip>
                         )}
@@ -342,7 +342,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                             icon={Trash2}
                             label="Delete"
                             size="sm"
-                            onClick={() => run(() => deleteWithUndo("priority", { id: item.id, label: item.title }, deletePriority), "Failed to delete priority")}
+                            onClick={() => run(() => deleteWithUndo("priority", { id: item.id, label: item.title }, deletePriority), "Couldn't delete priority. Try again.")}
                             tone="danger"
                           />
                         </Tooltip>
@@ -376,7 +376,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
             />
 
             {parkedPriorities.length === 0 ? (
-              <p className="text-[13px] text-fg-subtle">Parked tasks appear here so you can promote them when ready.</p>
+              <p className="text-[13px] text-fg-subtle">Parked tasks appear here so you can move them back when ready.</p>
             ) : (
               <ul className="space-y-1">
                 {parkedPriorities.map((item) => (
@@ -392,16 +392,16 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                         icon={ArrowUpRight}
                         disabled={todayFull}
                         onClick={() => void handlePromote(item.id)}
-                        title={todayFull ? "Finish or park one of today's 3 first" : "Promote to Today"}
+                        title={todayFull ? "Finish or park one of today's 3 first" : "Move to Today"}
                         tone="accent"
                       >
-                        Promote
+                        Move to Today
                       </Button>
                       <IconButton
                         icon={Trash2}
                         label="Delete"
                         size="sm"
-                        onClick={() => run(() => deleteWithUndo("priority", { id: item.id, label: item.title }, deletePriority), "Failed to delete priority")}
+                        onClick={() => run(() => deleteWithUndo("priority", { id: item.id, label: item.title }, deletePriority), "Couldn't delete priority. Try again.")}
                         tone="danger"
                       />
                     </div>
@@ -503,7 +503,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false }: TodayVie
                             icon={Trash2}
                             label="Delete"
                             size="sm"
-                            onClick={() => run(() => deleteWithUndo("log", { id: log.id, label: log.content }, deleteLog), "Failed to delete log")}
+                            onClick={() => run(() => deleteWithUndo("log", { id: log.id, label: log.content }, deleteLog), "Couldn't delete log. Try again.")}
                             tone="danger"
                           />
                         </Tooltip>

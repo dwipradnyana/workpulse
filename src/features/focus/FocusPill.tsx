@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { Check, Pause, Play, Square } from "lucide-react";
 import { Tooltip } from "../../components/ui";
 import { cn } from "../../lib/cn";
@@ -21,7 +22,7 @@ export function FocusPill({ focus, onError }: FocusPillProps) {
     try {
       await fn();
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : "Failed to update focus timer");
+      onError?.(errorText(err, "Couldn't update focus timer. Try again."));
     }
   };
 

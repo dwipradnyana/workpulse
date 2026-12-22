@@ -19,11 +19,11 @@ The builds are not code-signed, so Windows SmartScreen may warn on first launch:
 
 ## Features
 
-- **Quick Capture**: global shortcut (`Ctrl+Alt+Space`) opens a floating bar; type, press Enter, done
+- **Quick Log**: global shortcut (`Ctrl+Alt+Space`) opens a floating bar; type, press Enter, done
 - **Today**: Top 3 priorities, Parking Lot, tagged work log
 - **Focus timer** that survives sleep, lock and restart
-- **AI Standup & Brag**, **Message Polisher** and **Meeting Notes** (Groq, Gemini or local Ollama; every feature also has an offline mode)
-- **Shutdown Ritual** and **Morning Carry-Over**
+- **AI Standup & Brag**, **Message Polisher** and **Meeting Notes** (Groq, Gemini or local Ollama; summaries also work without AI)
+- **End my day**: review, note for tomorrow, and unfinished priorities offered again the next morning
 - **Obsidian sync**: one-way Markdown mirror that never overwrites your manual edits
 - Light, Dark and System themes, collapsible sidebar (`Ctrl+B`)
 

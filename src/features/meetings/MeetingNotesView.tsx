@@ -70,7 +70,7 @@ function toEditor(record: MeetingNoteRecord): MeetingEditor {
       deadline: isUnknownValue(it.deadline) ? "not mentioned" : it.deadline,
       isMine: it.isMine,
     })),
-    sourceLabel: "Loaded from SQLite",
+    sourceLabel: "Saved",
   };
 }
 
@@ -159,11 +159,10 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
           isMine: false,
         })),
         followUpDraft: res.followUpDraft,
-        sourceLabel:
-          res.retriesUsed > 0 ? `Valid JSON Schema (${res.retriesUsed}x repair)` : "Valid JSON Schema",
+        sourceLabel: "Summarized with AI",
       });
     } catch (err) {
-      setError(errorText(err, "Failed to extract meeting notes"));
+      setError(errorText(err, "Couldn't summarize the notes. Try again."));
     } finally {
       setExtracting(false);
     }
@@ -172,7 +171,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
   const handleExtractOffline = () => {
     if (!rawInput.trim()) return;
     setError(null);
-    applyExtracted({ ...buildOfflineMeetingDraft(rawInput), sourceLabel: "Offline Template" });
+    applyExtracted({ ...buildOfflineMeetingDraft(rawInput), sourceLabel: "Summarized without AI" });
   };
 
   const openMeeting = (record: MeetingNoteRecord) => {
@@ -181,7 +180,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
     replaceWithUndo(meetingDraft, "Unsaved meeting notes closed", () => meetingDraft.load(toEditor(record)));
   };
 
-  const handleSaveToSqlite = async () => {
+  const handleSave = async () => {
     if (!title.trim()) {
       setError("Add a meeting title before saving.");
       titleRef.current?.focus();
@@ -209,15 +208,15 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
           })),
       });
       meetingDraft.load(toEditor(saved));
-      setStatusMsg("Meeting notes & action items saved to SQLite (FTS5 indexed).");
+      setStatusMsg("Meeting saved.");
     } catch (err) {
-      setError(errorText(err, "Failed to save meeting notes"));
+      setError(errorText(err, "Couldn't save meeting notes. Try again."));
     }
   };
 
   const handlePromote = async (item: EditableActionItem) => {
     if (!item.persistedId) {
-      setError("Save meeting notes to SQLite first before promoting an action item.");
+      setError("Save the meeting first, then add this item to your priorities.");
       return;
     }
     if (promotingId !== null) return;
@@ -227,7 +226,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
       markPromoted(item.persistedId, await promoteActionItem(item.persistedId));
       setStatusMsg(`"${item.task}" promoted to today's Top Priorities.`);
     } catch (err) {
-      setError(errorText(err, "Failed to promote action item"));
+      setError(errorText(err, "Couldn't add it to your priorities. Try again."));
     } finally {
       setPromotingId(null);
     }
@@ -253,7 +252,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
       // Text still open in the editor stays, and would be saved as a new meeting.
       if (meetingDraft.get().value.id === m.id) meetingDraft.patch(unlinkMeeting);
     } catch (err) {
-      setError(errorText(err, "Failed to delete meeting note"));
+      setError(errorText(err, "Couldn't delete meeting note. Try again."));
     }
   };
 
@@ -265,7 +264,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-muted">
-          Strict JSON Schema + Anti-Hallucination · Unknown fields default to &ldquo;not mentioned&rdquo;
+          Paste your notes to get a summary. Details that aren't in them are marked &ldquo;not mentioned&rdquo;.
         </p>
         <button
           type="button"
@@ -273,7 +272,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
           className="inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[13px] text-fg-muted transition-colors hover:bg-hover hover:text-fg"
         >
           <span className={cn("h-2 w-2 rounded-full", aiReady ? "bg-success" : "bg-warning")} />
-          {getAiProviderLabel(settings)} · {aiReady ? "Ready" : "Configure in Settings"}
+          {getAiProviderLabel(settings)} · {aiReady ? "Ready" : "Set up in Settings"}
         </button>
       </div>
 
@@ -285,7 +284,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
         <Card className="flex flex-col gap-3 @[960px]:col-span-5">
           <CardHeader
             className="mb-1"
-            title="Raw meeting notes"
+            title="Your notes"
             actions={
               editingMeetingId || stored ? (
                 <Button size="sm" variant="ghost" icon={Plus} onClick={resetEditor}>
@@ -320,7 +319,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
             rows={16}
             value={rawInput}
             onChange={(e) => meetingDraft.patch({ rawInput: e.target.value })}
-            placeholder={`Paste raw meeting notes here...\nExample:\n- Agreed on using SQLite FTS5 for instant search\n- Alex to prepare retry endpoint by Friday`}
+            placeholder={`Paste your meeting notes here...\nExample:\n- Agreed to launch the new search on Monday\n- Alex to update the help page by Friday`}
             className="flex-1"
           />
 
@@ -333,10 +332,10 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
               onClick={() => void handleExtractAi()}
               className="flex-1"
             >
-              {extracting ? "Extracting..." : "Extract Notes (JSON Schema)"}
+              {extracting ? "Summarizing..." : "Summarize with AI"}
             </Button>
             <Button disabled={!rawInput.trim()} onClick={handleExtractOffline}>
-              Offline
+              Without AI
             </Button>
           </div>
           {stored && <p className="text-xs text-fg-muted">Draft saved on this PC</p>}
@@ -346,13 +345,13 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
         <Card className="flex flex-col gap-5 @[960px]:col-span-7">
           <CardHeader
             className="mb-0"
-            title="Structured output"
-            description="Everything here is editable before you save."
+            title="Summary"
+            description="You can edit everything before you save."
             actions={sourceLabel ? <Badge tone="success">✓ {sourceLabel}</Badge> : undefined}
           />
 
           <div>
-            <div className={sectionLabel}>TL;DR</div>
+            <div className={sectionLabel}>In short</div>
             <Textarea
               rows={2}
               autoGrow
@@ -403,7 +402,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
             <div className="flex items-center justify-between gap-2">
               <span className={sectionLabel}>Action items</span>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-warning">Unknown → &ldquo;not mentioned&rdquo;</span>
+                <span className="text-xs text-warning">Missing details show &ldquo;not mentioned&rdquo;</span>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -493,10 +492,10 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
 
                         {item.persistedId && !item.promotedPriorityId ? (
                           <Button size="sm" variant="ghost" icon={ArrowUpRight} disabled={promotingId !== null} onClick={() => void handlePromote(item)} tone="accent">
-                            Promote to Priority
+                            Add to Today
                           </Button>
                         ) : item.promotedPriorityId ? (
-                          <Badge tone="success">✓ In Today Priorities</Badge>
+                          <Badge tone="success">✓ Added to priorities</Badge>
                         ) : null}
                       </div>
                     </li>
@@ -517,7 +516,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                 onClick={() => void handleCopyFollowUp()}
                 className={copiedFollowUp ? "[&>svg]:text-success" : undefined}
               >
-                {copiedFollowUp ? "Copied" : "Copy Draft"}
+                {copiedFollowUp ? "Copied" : "Copy"}
               </Button>
             </div>
             <Textarea
@@ -525,14 +524,14 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
               autoGrow
               value={followUpDraft}
               onChange={(e) => meetingDraft.patch({ followUpDraft: e.target.value })}
-              placeholder="Follow-up message draft for Slack/Teams/Email..."
+              placeholder="A follow-up message for Slack, Teams or email..."
               className="mt-1.5"
             />
           </div>
 
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-            <Button variant="primary" icon={Save} onClick={() => void handleSaveToSqlite()}>
-              {editingMeetingId ? "Update SQLite" : "Save to SQLite"}
+            <Button variant="primary" icon={Save} onClick={() => void handleSave()}>
+              {editingMeetingId ? "Save changes" : "Save meeting"}
             </Button>
           </div>
         </Card>
@@ -541,8 +540,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
       {/* Saved meeting notes */}
       <Card>
         <CardHeader
-          title="Meeting notes archive"
-          description="Full-text search (FTS5)"
+          title="Saved meetings"
           actions={
             <div className="relative w-64">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-fg-subtle" />

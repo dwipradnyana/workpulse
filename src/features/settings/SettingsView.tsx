@@ -117,7 +117,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       setSettings(updated);
       onSettingsUpdated?.(updated);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save theme");
+      setError(errorText(err, "Couldn't save theme. Try again."));
     }
   };
 
@@ -134,9 +134,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       });
       setSettings(updated);
       onSettingsUpdated?.(updated);
-      setSaveMsg("Workday & shutdown schedule saved.");
+      setSaveMsg("Schedule saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save settings");
+      setError(errorText(err, "Couldn't save settings. Try again."));
     }
   };
 
@@ -153,9 +153,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       });
       setSettings(updated);
       onSettingsUpdated?.(updated);
-      setFocusMsg("Focus & wellness settings saved.");
+      setFocusMsg("Focus settings saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save focus settings");
+      setError(errorText(err, "Couldn't save focus settings. Try again."));
     }
   };
 
@@ -164,7 +164,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     setError(null);
     setAiMsg(null);
     if ((aiProvider === "groq" || aiProvider === "gemini") && !aiPrivacyAck) {
-      setError("Please check the privacy disclosure before enabling a cloud AI provider.");
+      setError("Tick the privacy notice before turning on a cloud AI provider.");
       return;
     }
     try {
@@ -178,9 +178,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       });
       setSettings(updated);
       onSettingsUpdated?.(updated);
-      setAiMsg("AI configuration saved.");
+      setAiMsg("AI settings saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save AI configuration");
+      setError(errorText(err, "Couldn't save the AI settings. Try again."));
     }
   };
 
@@ -198,10 +198,10 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       onSettingsUpdated?.(updated);
       setApiKeyInput("");
       setAiMsg(
-        `${activeCloudProvider.toUpperCase()} API key stored securely in OS Credential Manager.`
+        `${activeCloudProvider.toUpperCase()} API key saved in Windows Credential Manager.`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save API key");
+      setError(errorText(err, "Couldn't save API key. Try again."));
     }
   };
 
@@ -214,7 +214,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       onSettingsUpdated?.(updated);
       setAiMsg(`${activeCloudProvider.toUpperCase()} API key removed.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove API key");
+      setError(errorText(err, "Couldn't remove API key. Try again."));
     }
   };
 
@@ -227,7 +227,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       setAiMsg(msg);
     } catch (err) {
       setAiMsg(null);
-      setError(err instanceof Error ? err.message : "AI connection test failed");
+      setError(errorText(err, "The AI connection didn't work. Check your settings and try again."));
     }
   };
 
@@ -242,7 +242,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       onSettingsUpdated?.(refreshed);
       setHotkeyMsg(`Active shortcut: ${status.shortcut}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Shortcut conflicted or invalid");
+      setError(errorText(err, "That shortcut can't be used. Try another one."));
     }
   };
 
@@ -250,9 +250,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     setNotifyMsg(null);
     try {
       await sendTestNotification();
-      setNotifyMsg("Toast notification sent!");
+      setNotifyMsg("Test notification sent.");
     } catch (err) {
-      setNotifyMsg(err instanceof Error ? err.message : "Failed to send notification");
+      setNotifyMsg(errorText(err, "Couldn't send notification. Try again."));
     }
   };
 
@@ -261,9 +261,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     try {
       const actual = await setAutostartEnabled(next);
       setAutostart(actual);
-      setSaveMsg(actual ? "Windows autostart enabled." : "Windows autostart disabled.");
+      setSaveMsg(actual ? "WorkPulse will start with Windows." : "WorkPulse won't start with Windows.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update Windows autostart");
+      setError(errorText(err, "Couldn't change the startup setting. Try again."));
     }
   };
 
@@ -276,7 +276,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
         setBackupMsg(`Backup saved to: ${path}`);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to export database backup");
+      setError(errorText(err, "Couldn't save the backup. Try again."));
     }
   };
 
@@ -287,7 +287,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
     try {
       setRestorePath(await pickDbBackup());
     } catch (err) {
-      setError(errorText(err, "Failed to open the backup file"));
+      setError(errorText(err, "Couldn't open the backup file. Try again."));
     }
   };
 
@@ -300,10 +300,10 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       undoToasts.clear();
       unlinkAllDrafts();
       setRestorePath(null);
-      setBackupMsg("Database restored successfully. Data has been refreshed.");
+      setBackupMsg("Backup restored.");
       void healthCheck().then(setHealth).catch(() => {});
     } catch (err) {
-      setRestoreError(errorText(err, "Failed to restore database"));
+      setRestoreError(errorText(err, "Couldn't restore the backup. Try again."));
     } finally {
       setRestoring(false);
     }
@@ -350,7 +350,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-sm font-medium text-fg">Theme</div>
-              <p className="text-[13px] text-fg-muted">Choose Dark, Light, or follow your Windows theme automatically.</p>
+              <p className="text-[13px] text-fg-muted">Choose dark or light, or follow Windows.</p>
             </div>
             <SegmentedControl
               ariaLabel="Theme"
@@ -364,17 +364,17 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
 
       {/* AI provider */}
       <section>
-        <h2 className={sectionTitle}>AI Provider</h2>
+        <h2 className={sectionTitle}>AI</h2>
         <Card>
           <CardHeader
-            title="Free AI Provider & Privacy"
+            title="AI provider and privacy"
             actions={
               <>
                 <Badge tone={settings?.hasGroqKey ? "success" : "neutral"}>
-                  Groq Key: {settings?.hasGroqKey ? "Saved" : "Empty"}
+                  Groq key: {settings?.hasGroqKey ? "saved" : "none"}
                 </Badge>
                 <Badge tone={settings?.hasGeminiKey ? "success" : "neutral"}>
-                  Gemini Key: {settings?.hasGeminiKey ? "Saved" : "Empty"}
+                  Gemini key: {settings?.hasGeminiKey ? "saved" : "none"}
                 </Badge>
               </>
             }
@@ -382,17 +382,17 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
 
           <form onSubmit={(e) => void handleSaveAiConfig(e)} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Active Provider">
+              <Field label="Provider">
                 <Select value={aiProvider} onChange={(e) => setAiProvider(e.target.value as AiProviderKind)}>
-                  <option value="none">Off (100% Offline / Templates)</option>
-                  <option value="groq">Groq Free API (BYOK — Recommended Cloud)</option>
-                  <option value="gemini">Google Gemini Free API (BYOK)</option>
-                  <option value="ollama">Local Ollama (Opt-in · ≥ 16 GB RAM recommended)</option>
+                  <option value="none">Off (summaries without AI)</option>
+                  <option value="groq">Groq (cloud, recommended · needs your free API key)</option>
+                  <option value="gemini">Google Gemini (cloud · needs your free API key)</option>
+                  <option value="ollama">Ollama (on this PC · 16 GB RAM recommended)</option>
                 </Select>
               </Field>
 
               {aiProvider === "groq" && (
-                <Field label="Groq Model">
+                <Field label="Groq model">
                   <Select value={groqModel} onChange={(e) => setGroqModel(e.target.value)} className="font-mono text-[13px]">
                     {GROQ_MODELS.map((m) => (
                       <option key={m} value={m}>
@@ -404,7 +404,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
               )}
 
               {aiProvider === "gemini" && (
-                <Field label="Gemini Model">
+                <Field label="Gemini model">
                   <Select value={geminiModel} onChange={(e) => setGeminiModel(e.target.value)} className="font-mono text-[13px]">
                     {GEMINI_MODELS.map((m) => (
                       <option key={m} value={m}>
@@ -416,7 +416,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
               )}
 
               {aiProvider === "ollama" && (
-                <Field label="Local Ollama Model">
+                <Field label="Ollama model">
                   <Input
                     value={ollamaModel}
                     onChange={(e) => setOllamaModel(e.target.value)}
@@ -429,7 +429,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
 
             {aiProvider === "ollama" && (
               <>
-                <Field label="Ollama Endpoint URL">
+                <Field label="Ollama address">
                   <Input
                     value={ollamaUrl}
                     onChange={(e) => setOllamaUrl(e.target.value)}
@@ -438,8 +438,8 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                   />
                 </Field>
                 <Banner tone="success">
-                  <strong className="font-semibold">100% Offline &amp; Private:</strong> Data never leaves your PC. Note: 3B
-                  models require ~2.5–4 GB RAM while loaded (16 GB+ RAM recommended).
+                  <strong className="font-semibold">Private:</strong> with Ollama on this PC, your text never leaves it. Small (3B)
+                  models use about 2.5–4 GB of RAM while running.
                 </Banner>
               </>
             )}
@@ -448,7 +448,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
               <>
                 <Banner tone="warning">
                   <div className="font-semibold text-fg">
-                    Work Data Privacy Notice ({aiProvider === "gemini" ? "Gemini Free Tier" : "Groq Free Tier"})
+                    Before you send work data ({aiProvider === "gemini" ? "Gemini free tier" : "Groq free tier"})
                   </div>
                   {aiProvider === "gemini" ? (
                     <p className="mt-1">
@@ -474,7 +474,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                     className="mt-1 h-3.5 w-3.5 shrink-0 accent-accent"
                   />
                   <span>
-                    I understand this cloud provider&apos;s privacy terms and will review/redact sensitive details before
+                    I understand this cloud provider&apos;s privacy terms and will remove sensitive details before
                     sending text.
                   </span>
                 </label>
@@ -483,9 +483,9 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
 
             <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" variant="primary">
-                Save AI Configuration
+                Save AI settings
               </Button>
-              {aiProvider !== "none" && <Button onClick={() => void handleTestAi()}>Test Connection</Button>}
+              {aiProvider !== "none" && <Button onClick={() => void handleTestAi()}>Test connection</Button>}
               {inlineMsg(aiMsg)}
             </div>
           </form>
@@ -508,10 +508,10 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                       className="font-mono text-[13px]"
                     />
                   </div>
-                  <Button onClick={() => void handleSaveApiKey()}>Save Key ({activeCloudProvider})</Button>
+                  <Button onClick={() => void handleSaveApiKey()}>Save key</Button>
                   {hasActiveCloudKey && (
                     <Button variant="danger" onClick={() => void handleDeleteApiKey()}>
-                      Remove Key
+                      Remove key
                     </Button>
                   )}
                 </div>
@@ -525,10 +525,10 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
       <section>
         <h2 className={sectionTitle}>Notifications &amp; Focus</h2>
         <Card>
-          <CardHeader title="Focus Timer, Idle & Micro-Habit Nudges" description="Optional" />
+          <CardHeader title="Focus timer and break reminders" />
           <form onSubmit={(e) => void handleSaveFocus(e)} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Default Focus Duration (minutes)">
+              <Field label="Focus length (minutes)">
                 <Input
                   type="number"
                   min={5}
@@ -537,7 +537,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                   onChange={(e) => setFocusMinutes(Number(e.target.value))}
                 />
               </Field>
-              <Field label="Idle Auto-Pause Threshold (minutes, 0 = off)">
+              <Field label="Pause after no activity (minutes, 0 = never)">
                 <Input
                   type="number"
                   min={0}
@@ -551,15 +551,15 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
             <div className="divide-y divide-border rounded-control border border-border">
               <div className="flex items-center justify-between gap-4 px-4 py-3">
                 <div>
-                  <div className="text-sm font-medium text-fg">20-20-20 Eye Rest</div>
-                  <div className="text-[13px] text-fg-muted">Gentle reminder every 20 minutes of focus</div>
+                  <div className="text-sm font-medium text-fg">Eye rest</div>
+                  <div className="text-[13px] text-fg-muted">Every 20 minutes of focus, look away for 20 seconds</div>
                 </div>
                 <Switch checked={eyeRestEnabled} onCheckedChange={setEyeRestEnabled} />
               </div>
               <div className="flex items-center justify-between gap-4 px-4 py-3">
                 <div>
-                  <div className="text-sm font-medium text-fg">Hydration Reminder</div>
-                  <div className="text-[13px] text-fg-muted">Subtle notification every 60 minutes of focus</div>
+                  <div className="text-sm font-medium text-fg">Water reminder</div>
+                  <div className="text-[13px] text-fg-muted">Every 60 minutes of focus</div>
                 </div>
                 <Switch checked={waterReminderEnabled} onCheckedChange={setWaterReminderEnabled} />
               </div>
@@ -567,7 +567,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
 
             <div className="flex items-center gap-3">
               <Button type="submit" variant="primary">
-                Save Focus Settings
+                Save focus settings
               </Button>
               {inlineMsg(focusMsg)}
             </div>
@@ -580,27 +580,27 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
         <h2 className={sectionTitle}>Workday</h2>
         <Card>
           <CardHeader
-            title="Workday Schedule & Cutoff"
-            description="Logs created after midnight but before the cutoff hour remain attached to the current workday."
+            title="Workday schedule"
+            description="Working late? Logs before the cutoff time still count towards the previous day."
           />
           <form onSubmit={(e) => void handleSaveWorkday(e)} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-4">
-              <Field label="Work Start">
+              <Field label="Start">
                 <Input type="time" value={workStart} onChange={(e) => setWorkStart(e.target.value)} />
               </Field>
-              <Field label="Work End">
+              <Field label="End">
                 <Input type="time" value={workEnd} onChange={(e) => setWorkEnd(e.target.value)} />
               </Field>
-              <Field label="Workday Cutoff">
+              <Field label="New day starts at (cutoff)">
                 <Input type="time" value={cutoffHour} onChange={(e) => setCutoffHour(e.target.value)} />
               </Field>
-              <Field label="Shutdown Reminder">
+              <Field label="End-of-day reminder">
                 <Input type="time" value={shutdownTime} onChange={(e) => setShutdownTime(e.target.value)} />
               </Field>
             </div>
             <div className="flex items-center gap-3">
               <Button type="submit" variant="primary">
-                Save Schedule
+                Save schedule
               </Button>
               {inlineMsg(saveMsg)}
             </div>
@@ -613,7 +613,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
         <h2 className={sectionTitle}>Shortcuts &amp; Startup</h2>
         <Card>
           <CardHeader
-            title="Quick-Capture Global Shortcut"
+            title="Quick Log shortcut"
             actions={
               settings ? (
                 settings.hotkeyStatus.registered ? (
@@ -622,7 +622,7 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                   </Badge>
                 ) : (
                   <Badge tone="warning">
-                    <AlertTriangle className="h-3 w-3" /> Conflict
+                    <AlertTriangle className="h-3 w-3" /> Not working
                   </Badge>
                 )
               ) : undefined
@@ -651,14 +651,14 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
                 className="font-mono text-[13px]"
               />
             </div>
-            <Button onClick={() => void handleApplyHotkey(hotkeyInput)}>Apply Shortcut</Button>
+            <Button onClick={() => void handleApplyHotkey(hotkeyInput)}>Apply shortcut</Button>
             {inlineMsg(hotkeyMsg)}
           </div>
 
           <div className="mt-5 flex items-center justify-between gap-4 border-t border-border pt-5">
             <div>
-              <div className="text-sm font-medium text-fg">Launch on Windows Startup</div>
-              <div className="text-[13px] text-fg-muted">Stays ready in the System Tray</div>
+              <div className="text-sm font-medium text-fg">Start with Windows</div>
+              <div className="text-[13px] text-fg-muted">WorkPulse waits in the system tray</div>
             </div>
             <Switch checked={autostart} onCheckedChange={(next) => void handleToggleAutostart(next)} />
           </div>
@@ -671,19 +671,19 @@ export function SettingsView({ onSettingsUpdated }: SettingsViewProps) {
         <Card>
           <div className="flex items-center gap-2 text-sm font-medium text-fg">
             <Database className="h-4 w-4 text-success" />
-            SQLite Local DB
+            Your data is stored on this PC
           </div>
           <div className="mt-1 truncate font-mono text-xs text-fg-subtle">{health?.dbPath ?? "..."}</div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button icon={Download} onClick={() => void handleExportBackup()}>
-              Backup Database (.db)
+              Back up data
             </Button>
             <Button icon={Upload} onClick={() => void handlePickBackup()}>
-              Restore Backup
+              Restore backup
             </Button>
             <Button icon={Bell} onClick={() => void handleTestNotification()}>
-              Test Notification
+              Test notification
             </Button>
           </div>
           {(backupMsg || notifyMsg) && <div className="mt-3">{inlineMsg(backupMsg ?? notifyMsg)}</div>}

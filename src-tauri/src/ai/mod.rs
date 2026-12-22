@@ -23,27 +23,27 @@ pub fn save_secret(account: &str, secret: &str) -> Result<(), String> {
         return Err("API key cannot be empty.".to_string());
     }
     let entry = Entry::new(KEYRING_SERVICE, account)
-        .map_err(|e| format!("Failed to access OS credential store: {e}"))?;
+        .map_err(|e| format!("Failed to open Windows Credential Manager: {e}"))?;
     entry
         .set_password(trimmed)
-        .map_err(|e| format!("Failed to save API key to credential store: {e}"))?;
+        .map_err(|e| format!("Failed to save the API key: {e}"))?;
     Ok(())
 }
 
 pub fn load_secret(account: &str) -> Result<Option<String>, String> {
     let entry = Entry::new(KEYRING_SERVICE, account)
-        .map_err(|e| format!("Failed to access OS credential store: {e}"))?;
+        .map_err(|e| format!("Failed to open Windows Credential Manager: {e}"))?;
     match entry.get_password() {
         Ok(val) if !val.trim().is_empty() => Ok(Some(val)),
         Ok(_) => Ok(None),
         Err(keyring::Error::NoEntry) => Ok(None),
-        Err(e) => Err(format!("Failed to read API key from credential store: {e}")),
+        Err(e) => Err(format!("Failed to read the API key: {e}")),
     }
 }
 
 pub fn delete_secret(account: &str) -> Result<(), String> {
     let entry = Entry::new(KEYRING_SERVICE, account)
-        .map_err(|e| format!("Failed to access OS credential store: {e}"))?;
+        .map_err(|e| format!("Failed to open Windows Credential Manager: {e}"))?;
     match entry.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(format!("Failed to delete API key: {e}")),
@@ -108,7 +108,7 @@ pub fn load_active_config(conn: &Connection) -> Result<ActiveAiConfig, String> {
             })
         }
         _ => Err(
-            "AI provider is disabled. Enable Groq, Gemini, or Ollama in Settings."
+            "AI is off. Choose Groq, Gemini or Ollama in Settings."
                 .to_string(),
         ),
     }
@@ -242,7 +242,7 @@ pub async fn extract_meeting_with_retry(
             }
             Err(parse_err) => {
                 return Err(format!(
-                    "Model failed to produce valid JSON after 2 retries ({parse_err}). Use Offline mode or edit manually."
+                    "The AI's answer couldn't be read. Try again, or use Without AI. ({parse_err})"
                 ));
             }
         }

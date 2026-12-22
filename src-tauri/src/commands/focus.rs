@@ -304,7 +304,7 @@ pub fn stop_focus(
     completed: bool,
 ) -> Result<FocusSnapshot, String> {
     let snapshot = end_session(&db, &runtime, completed)?;
-    set_tray_tooltip(&app, "WorkPulse — Workday Cockpit");
+    set_tray_tooltip(&app, "WorkPulse");
     emit_focus_tick(&app, &snapshot);
     Ok(snapshot)
 }
