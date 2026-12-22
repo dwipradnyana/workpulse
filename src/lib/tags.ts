@@ -12,41 +12,27 @@ export function getTagTone(tag: string): TagTone {
   return TAG_TONES[tag.toLowerCase()] ?? "neutral";
 }
 
-/** Formats an SQLite UTC datetime ("YYYY-MM-DD HH:MM:SS") or ISO timestamp to local HH:mm. */
-export function formatLogTime(raw: string): string {
-  const normalized = raw.includes("T") ? raw : `${raw.replace(" ", "T")}Z`;
-  const date = new Date(normalized);
-  if (Number.isNaN(date.getTime())) {
-    return raw.slice(11, 16) || raw;
-  }
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
-}
-
-export function formatWorkdayLabel(workdayDate: string): string {
-  const date = new Date(`${workdayDate}T12:00:00`);
-  if (Number.isNaN(date.getTime())) return workdayDate;
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
-}
+/** The same rule the backend uses when it saves a log (normalize_tags). */
+const TAG = /(?<!\S)#[\p{L}\p{N}_-]+/gu;
 
 export function extractTagsFromContent(content: string): string[] {
-  const found: string[] = [];
-  for (const token of content.split(/\s+/)) {
-    if (token.startsWith("#")) {
-      const cleaned = token.slice(1).match(/^[a-zA-Z0-9_-]+/)?.[0];
-      if (cleaned) {
-        const tag = `#${cleaned.toLowerCase()}`;
-        if (!found.includes(tag)) found.push(tag);
-      }
-    }
+  return [...new Set((content.match(TAG) ?? []).map((tag) => tag.toLowerCase()))];
+}
+
+/** Splits a log into text and the tags typed in it. `missing` are its tags that the text doesn't contain. */
+export function splitLogTags(
+  content: string,
+  tags: string[],
+): { parts: { text: string; tag?: true }[]; missing: string[] } {
+  const parts: { text: string; tag?: true }[] = [];
+  let end = 0;
+  for (const match of content.matchAll(TAG)) {
+    if (match.index > end) parts.push({ text: content.slice(end, match.index) });
+    parts.push({ text: match[0], tag: true });
+    end = match.index + match[0].length;
   }
-  return found;
+  if (end < content.length) parts.push({ text: content.slice(end) });
+
+  const typed = extractTagsFromContent(content);
+  return { parts, missing: tags.filter((tag) => !typed.includes(tag.toLowerCase())) };
 }

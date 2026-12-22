@@ -13,7 +13,7 @@ import {
   Textarea,
 } from "../../components/ui";
 import { cn } from "../../lib/cn";
-import { toLocalIsoDate } from "../../lib/dates";
+import { formatDate, formatDateRange, formatLogTime, toLocalIsoDate } from "../../lib/dates";
 import { deleteWithUndo } from "../../lib/deleteWithUndo";
 import { BLANK_STANDUP, standupDraft, withGenerated, type StandupEditor } from "../../lib/editors";
 import { errorText } from "../../lib/errorText";
@@ -26,7 +26,6 @@ import {
   searchLogs,
   subscribeDataChanged,
 } from "../../lib/tauri";
-import { formatLogTime } from "../../lib/tags";
 import type { AppSettings, StandupBragDoc, WorkLog } from "../../lib/types";
 import { replaceWithUndo, useDraft } from "../../lib/useDraft";
 import { MessagePolisherPanel } from "./MessagePolisherPanel";
@@ -61,7 +60,7 @@ function buildOfflineTemplate(
 ): string {
   if (logs.length === 0) {
     return kind === "brag"
-      ? `## Brag Summary (${periodStart} to ${periodEnd})\n\n- No work logs recorded in this date range.`
+      ? `## Brag Summary (${formatDateRange(periodStart, periodEnd)})\n\n- No work logs recorded in this date range.`
       : "### Yesterday / Completed\n- No logs recorded.\n\n### Today's Focus\n- \n\n### Blockers\n- No blockers.";
   }
 
@@ -73,18 +72,18 @@ function buildOfflineTemplate(
   );
 
   if (kind === "brag") {
-    const lines = [`## Brag Summary (${periodStart} to ${periodEnd})`, ""];
+    const lines = [`## Brag Summary (${formatDateRange(periodStart, periodEnd)})`, ""];
     lines.push("### Key Achievements");
     (wins.length > 0 ? wins : others).forEach((l) =>
-      lines.push(`- (${l.workdayDate}) ${l.content}`)
+      lines.push(`- (${formatDate(l.workdayDate)}) ${l.content}`)
     );
     if (meetings.length > 0) {
       lines.push("", "### Collaboration & Meetings");
-      meetings.forEach((l) => lines.push(`- (${l.workdayDate}) ${l.content}`));
+      meetings.forEach((l) => lines.push(`- (${formatDate(l.workdayDate)}) ${l.content}`));
     }
     if (blockers.length > 0) {
       lines.push("", "### Challenges / Blockers");
-      blockers.forEach((l) => lines.push(`- (${l.workdayDate}) ${l.content}`));
+      blockers.forEach((l) => lines.push(`- (${formatDate(l.workdayDate)}) ${l.content}`));
     }
     return lines.join("\n");
   }
@@ -204,8 +203,8 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
 
   const defaultDocTitle = () =>
     kind === "brag"
-      ? `Weekly Brag (${periodStart} to ${periodEnd})`
-      : `Daily Standup (${periodEnd})`;
+      ? `Weekly Brag (${formatDateRange(periodStart, periodEnd)})`
+      : `Daily Standup (${formatDate(periodEnd)})`;
 
   const applyGenerated = (text: string) => {
     const result = { kind, periodStart, periodEnd, outputMd: text, autoTitle: defaultDocTitle() };
@@ -403,7 +402,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                         className="mt-[3px] h-3.5 w-3.5 shrink-0 accent-accent"
                       />
                       <span className="text-fg-secondary">
-                        <span className="mr-1.5 font-mono text-[11px] text-fg-subtle">{log.workdayDate}</span>
+                        <span className="mr-1.5 text-xs text-fg-subtle">{formatDate(log.workdayDate)}</span>
                         {log.content}
                       </span>
                     </label>
@@ -518,7 +517,7 @@ export function AiAssistantView({ settings, onOpenSettings }: AiAssistantViewPro
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium text-fg">{doc.title}</div>
                         <div className="text-xs text-fg-subtle">
-                          {doc.kind === "brag" ? "Brag" : "Standup"} · {doc.periodStart} to {doc.periodEnd}
+                          {doc.kind === "brag" ? "Brag" : "Standup"} · {formatDateRange(doc.periodStart, doc.periodEnd)}
                         </div>
                       </div>
                     </button>

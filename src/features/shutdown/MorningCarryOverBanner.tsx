@@ -3,7 +3,7 @@ import { Archive, ArrowUpRight, StickyNote, Sunrise } from "lucide-react";
 import { Button } from "../../components/ui";
 import { errorText } from "../../lib/errorText";
 import { readFlag, writeFlag } from "../../lib/storedFlag";
-import { formatWorkdayLabel } from "../../lib/tags";
+import { formatWorkdayLabel } from "../../lib/dates";
 import { parkPriority, promotePriority } from "../../lib/tauri";
 import type { MorningCarryOverPayload } from "../../lib/types";
 

@@ -3,6 +3,7 @@ import { errorText } from "../../lib/errorText";
 import { AlertTriangle, CheckCircle2, FolderOpen, RefreshCw, ShieldCheck } from "lucide-react";
 import { Banner, Button, Card, CardHeader, Field, SettingInput, Switch } from "../../components/ui";
 import { cn } from "../../lib/cn";
+import { formatDate, formatDateTime } from "../../lib/dates";
 import { useSaveSettings } from "../../lib/useSaveSettings";
 import {
   listObsidianSyncState,
@@ -18,6 +19,8 @@ import type {
   SettingsPatch,
   SyncConflict,
 } from "../../lib/types";
+
+const ENTITY_LABELS: Record<string, string> = { daily: "Daily note", meeting: "Meeting", brag: "Summary" };
 
 const RESOLVED = {
   conflict_copy: "Kept your file and saved the WorkPulse version next to it",
@@ -234,7 +237,8 @@ export function ObsidianSyncView({
                 <div className="min-w-0">
                   <div className="truncate font-mono text-xs text-fg">{c.filePath}</div>
                   <div className="text-xs text-fg-muted">
-                    {c.entityType} · {c.entityKey}
+                    {ENTITY_LABELS[c.entityType] ?? c.entityType}
+                    {c.entityType === "daily" && ` · ${formatDate(c.entityKey)}`}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -283,8 +287,8 @@ export function ObsidianSyncView({
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
                   <span className="truncate font-mono text-xs text-fg">{row.filePath}</span>
                 </div>
-                <span className="shrink-0 font-mono text-[11px] text-fg-subtle">
-                  {row.entityType} · {row.syncedAt}
+                <span className="shrink-0 text-xs text-fg-subtle">
+                  {ENTITY_LABELS[row.entityType] ?? row.entityType} · {formatDateTime(row.syncedAt)}
                 </span>
               </li>
             ))}

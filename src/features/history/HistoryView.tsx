@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { SearchX, Search } from "lucide-react";
-import { Badge, Card, EmptyState, FilterChip, Input } from "../../components/ui";
+import { Card, EmptyState, FilterChip, Input, LogText } from "../../components/ui";
 import { searchLogs, subscribeDataChanged } from "../../lib/tauri";
-import { formatLogTime, formatWorkdayLabel, getTagTone, PRESET_TAGS } from "../../lib/tags";
+import { formatLogTime, formatWorkdayLabel } from "../../lib/dates";
+import { PRESET_TAGS } from "../../lib/tags";
 import type { WorkLog } from "../../lib/types";
 
 export function HistoryView() {
@@ -111,17 +112,7 @@ export function HistoryView() {
                         {formatLogTime(log.createdAt)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm text-fg">{log.content}</p>
-                        {(log.tags.length > 0 || log.priorityTitle) && (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            {log.tags.map((tag) => (
-                              <Badge key={tag} tone={getTagTone(tag)}>
-                                {tag}
-                              </Badge>
-                            ))}
-                            {log.priorityTitle && <span className="text-xs text-fg-muted">↳ {log.priorityTitle}</span>}
-                          </div>
-                        )}
+                        <LogText log={log} />
                       </div>
                     </li>
                   ))}

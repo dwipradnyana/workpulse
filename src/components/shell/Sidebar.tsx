@@ -55,6 +55,13 @@ export function Sidebar({
   const storageLabel = isTauriRuntime() ? "Saved on this PC" : "Browser preview";
   const ThemeIcon = THEME_ICONS[themeMode];
 
+  const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  const toggle = (
+    <Tooltip content={`${toggleLabel} (Ctrl+B)`} side="right">
+      <IconButton icon={PanelLeft} label={toggleLabel} onClick={onToggle} size="sm" />
+    </Tooltip>
+  );
+
   return (
     <aside
       className={cn(
@@ -62,18 +69,15 @@ export function Sidebar({
         collapsed ? "w-14 px-2" : "w-[260px] px-3",
       )}
     >
-      {/* Brand + toggle */}
-      <div className={cn("flex h-14 items-center gap-2", collapsed ? "justify-center" : "justify-between pl-1")}>
-        {!collapsed && (
-          <div className="flex min-w-0 items-center gap-2.5">
-            <AppMark className="h-7 w-7" />
-            <span className="truncate font-serif text-[17px] font-medium text-fg">WorkPulse</span>
-          </div>
-        )}
-        <Tooltip content={collapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"} side="right">
-          <IconButton icon={PanelLeft} label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={onToggle} size="sm" />
-        </Tooltip>
+      {/* Brand + toggle; collapsed, the logo keeps its place and the toggle moves below it. */}
+      <div className={cn("flex h-14 shrink-0 items-center gap-2", collapsed ? "justify-center" : "justify-between pl-1")}>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <AppMark className="h-7 w-7" />
+          {!collapsed && <span className="truncate font-serif text-[17px] font-medium text-fg">WorkPulse</span>}
+        </div>
+        {!collapsed && toggle}
       </div>
+      {collapsed && <div className="flex justify-center">{toggle}</div>}
 
       <nav className="mt-2 flex flex-col gap-0.5" aria-label="Main">
         {NAV_ITEMS.map(({ id, label, icon }) => (

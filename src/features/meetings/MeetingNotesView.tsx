@@ -25,7 +25,7 @@ import {
 } from "../../lib/editors";
 import { errorText } from "../../lib/errorText";
 import { buildOfflineMeetingDraft } from "../../lib/meetingDraft";
-import { toLocalIsoDate } from "../../lib/dates";
+import { formatDate, toLocalIsoDate } from "../../lib/dates";
 import {
   deleteMeetingNote,
   extractMeetingNotes,
@@ -567,7 +567,7 @@ export function MeetingNotesView({ settings, onOpenSettings }: MeetingNotesViewP
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium text-fg">{m.title}</div>
                     <div className="text-xs text-fg-subtle">
-                      {m.meetingDate} · {m.actionItems.length} action items
+                      {formatDate(m.meetingDate)} · {m.actionItems.length} action {m.actionItems.length === 1 ? "item" : "items"}
                     </div>
                   </div>
                 </button>

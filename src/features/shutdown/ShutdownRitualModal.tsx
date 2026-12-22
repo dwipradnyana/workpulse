@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { Banner, Button, Dialog, Field, Input, Textarea } from "../../components/ui";
 import { cn } from "../../lib/cn";
+import { formatWorkdayLabel } from "../../lib/dates";
 import { errorText } from "../../lib/errorText";
 import {
   completeShutdown,
@@ -98,6 +99,7 @@ export function ShutdownRitualModal({
     }
   };
 
+  const workdayDate = summary?.workdayDate ?? targetDate;
   const metrics = [
     { value: summary ? `${summary.prioritiesDone + doneIds.length} / ${summary.prioritiesTotal}` : "—", label: "Priorities done" },
     { value: summary ? `${summary.logsCount} logs` : "—", label: "Logged today" },
@@ -112,7 +114,7 @@ export function ShutdownRitualModal({
       closeOnEscape={false}
       size="md"
       title="End your day"
-      description={<span className="font-mono">{summary?.workdayDate ?? targetDate ?? "Today"}</span>}
+      description={workdayDate ? formatWorkdayLabel(workdayDate) : "Today"}
       footer={
         <div className="flex w-full items-center justify-between gap-2.5">
           <Button disabled={submitting} onClick={() => void handleSkip()}>

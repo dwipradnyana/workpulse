@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Archive, ArrowUpRight, Check, Edit3, Inbox, ListTodo, Play, Plus, SendHorizontal, Trash2 } from "lucide-react";
 import {
-  Badge,
   Banner,
   Button,
   Card,
@@ -10,6 +9,7 @@ import {
   FilterChip,
   IconButton,
   Input,
+  LogText,
   PageHeader,
   Select,
   Tooltip,
@@ -37,7 +37,8 @@ import {
   updateLog,
   updatePriority,
 } from "../../lib/tauri";
-import { formatLogTime, getTagTone, PRESET_TAGS } from "../../lib/tags";
+import { formatLogTime } from "../../lib/dates";
+import { PRESET_TAGS } from "../../lib/tags";
 import type { MorningCarryOverPayload, OnboardingSteps, Priority, WorkLog } from "../../lib/types";
 import { MorningCarryOverBanner } from "../shutdown/MorningCarryOverBanner";
 import { GettingStartedCard } from "./GettingStartedCard";
@@ -495,21 +496,7 @@ export function TodayView({ onWorkdayDateChange, focusActive = false, hotkey, on
                           />
                         </div>
                       ) : (
-                        <>
-                          <p className="text-sm text-fg">{log.content}</p>
-                          {(log.tags.length > 0 || log.priorityTitle) && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              {log.tags.map((tag) => (
-                                <Badge key={tag} tone={getTagTone(tag)}>
-                                  {tag}
-                                </Badge>
-                              ))}
-                              {log.priorityTitle && (
-                                <span className="text-xs text-fg-muted">↳ {log.priorityTitle}</span>
-                              )}
-                            </div>
-                          )}
-                        </>
+                        <LogText log={log} />
                       )}
                     </div>
 

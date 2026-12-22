@@ -7,6 +7,7 @@ export { Field } from "./Field";
 export { IconButton } from "./IconButton";
 export { Input, controlBase } from "./Input";
 export { Kbd } from "./Kbd";
+export { LogText } from "./LogText";
 export { PageHeader } from "./PageHeader";
 export { SegmentedControl, type SegmentedOption } from "./SegmentedControl";
 export { SettingInput } from "./SettingInput";

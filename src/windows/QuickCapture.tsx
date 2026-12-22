@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorText } from "../lib/errorText";
-import { Zap } from "lucide-react";
+import { AppMark } from "../components/shell/AppMark";
 import {
   createLog,
   hideQuickCapture,
@@ -138,9 +138,7 @@ export function QuickCapture() {
         className="flex h-full flex-col justify-between rounded-modal border border-border bg-surface px-4 py-3 shadow-overlay"
       >
         <div className="flex items-center gap-3 border-b border-border pb-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
-            <Zap className="h-4 w-4" />
-          </div>
+          <AppMark className="h-7 w-7" />
           <input
             ref={inputRef}
             type="text"

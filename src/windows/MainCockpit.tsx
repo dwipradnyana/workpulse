@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Zap } from "lucide-react";
+import { SquarePen } from "lucide-react";
 import { AppShell } from "../components/shell/AppShell";
 import { NAV_ITEMS, Sidebar } from "../components/shell/Sidebar";
 import { TopBar } from "../components/shell/TopBar";
@@ -26,7 +26,7 @@ import {
   toggleQuickCapture,
   updateSettings,
 } from "../lib/tauri";
-import { formatWorkdayLabel } from "../lib/tags";
+import { formatWorkdayLabel, toLocalIsoDate } from "../lib/dates";
 import { applyTheme } from "../lib/theme";
 import type { AppSettings, CockpitTab, FocusSnapshot, ShutdownPrompt, ThemeMode } from "../lib/types";
 
@@ -137,13 +137,7 @@ export function MainCockpit() {
 
   const currentTheme: ThemeMode = settings?.theme ?? "dark";
 
-  const dateSubtitle = workdayDate
-    ? formatWorkdayLabel(workdayDate)
-    : new Intl.DateTimeFormat("en-US", {
-        weekday: "long",
-        day: "numeric",
-        month: "short",
-      }).format(new Date());
+  const dateSubtitle = formatWorkdayLabel(workdayDate || toLocalIsoDate(new Date()));
 
   const openShutdown = () => {
     setShutdownDate(workdayDate || undefined);
@@ -250,7 +244,7 @@ export function MainCockpit() {
             actions={
               <>
                 <FocusPill focus={focusState} onError={setBannerError} />
-                <Button icon={Zap} size="sm" onClick={() => void toggleQuickCapture()} className="[&>svg]:text-accent">
+                <Button icon={SquarePen} size="sm" onClick={() => void toggleQuickCapture()} className="[&>svg]:text-accent">
                   Quick Log
                   <Kbd className="ml-0.5">{settings?.hotkey ?? "Ctrl+Alt+Space"}</Kbd>
                 </Button>
